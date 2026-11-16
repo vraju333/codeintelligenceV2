@@ -1,0 +1,142 @@
+{
+  "suite": "phase12b_safe_sync_preflight",
+  "generated_at": "2026-11-13T13:03:59.559863+00:00",
+  "base_url": "http://127.0.0.1:8081",
+  "project_path": "D:\\AIlearning\\customer-account-service",
+  "passed": 6,
+  "total": 6,
+  "tests": [
+    {
+      "name": "Backend status available",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "ok": true,
+        "status": 200,
+        "elapsed_ms": 70
+      }
+    },
+    {
+      "name": "Sources response is a list",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "count": 6
+      }
+    },
+    {
+      "name": "Unique source IDs",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "count": 6
+      }
+    },
+    {
+      "name": "Project source scope visible",
+      "passed": true,
+      "kind": "informational",
+      "details": {
+        "count": 3
+      }
+    },
+    {
+      "name": "Auto sync configuration visible",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "enabled": true,
+        "interval_seconds": 900
+      }
+    },
+    {
+      "name": "Sync run history available",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "ok": true,
+        "status": 200,
+        "elapsed_ms": 27
+      }
+    },
+    {
+      "name": "Sync implementation files present",
+      "passed": true,
+      "kind": "assertion",
+      "details": {
+        "missing": []
+      }
+    },
+    {
+      "name": "Hash checkpoint comparison implemented",
+      "passed": true,
+      "kind": "implementation-check",
+      "details": null
+    },
+    {
+      "name": "Project-scoped sync-all filtering implemented",
+      "passed": true,
+      "kind": "implementation-check",
+      "details": null
+    },
+    {
+      "name": "Folder deletion reconciliation verified",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not demonstrated by read-only inspection; requires isolated mutation test"
+    },
+    {
+      "name": "Scheduler invokes scheduled sync",
+      "passed": true,
+      "kind": "implementation-check",
+      "details": null
+    },
+    {
+      "name": "Scheduler actually executes at interval",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Requires timed isolated integration test"
+    },
+    {
+      "name": "File addition and first import",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not run: would modify persisted data"
+    },
+    {
+      "name": "Changed-file incremental update",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not run: would modify persisted data"
+    },
+    {
+      "name": "Unchanged-file deduplication",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not run: would modify persisted data"
+    },
+    {
+      "name": "Deletion/deactivation behavior",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not run: would modify persisted data"
+    },
+    {
+      "name": "Cross-project isolation with mutations",
+      "passed": false,
+      "kind": "requires-integration-test",
+      "details": "Not run: would modify persisted data"
+    }
+  ],
+  "pending_integration_tests": [
+    "Folder deletion reconciliation verified",
+    "Scheduler actually executes at interval",
+    "File addition and first import",
+    "Changed-file incremental update",
+    "Unchanged-file deduplication",
+    "Deletion/deactivation behavior",
+    "Cross-project isolation with mutations"
+  ],
+  "read_only": true,
+  "phase12_complete": false
+}

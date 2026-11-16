@@ -333,7 +333,7 @@ class EnterpriseKnowledgeSyncService:
             try:
                 data=file.read_bytes(); digest=hashlib.sha256(data).hexdigest(); external=str(file.resolve())
                 cp=self._checkpoint(db,source.id,external)
-                if cp and cp.content_hash == digest: cp.last_seen_at=datetime.utcnow(); skipped += 1; continue
+                if cp and cp.content_hash == digest and cp.status == "ACTIVE": cp.last_seen_at=datetime.utcnow(); skipped += 1; continue
                 content=self.extractor.extract(file.name,data)
                 previous=db.query(KnowledgeDocument).filter(KnowledgeDocument.source_ref == external, KnowledgeDocument.project_path == source.project_path, KnowledgeDocument.status == "ACTIVE").all()
                 for row in previous: row.status="SUPERSEDED"
@@ -346,9 +346,35 @@ class EnterpriseKnowledgeSyncService:
                 db.rollback()
                 failed += 1
                 errors.append({"file": file.name, "error": str(exc)})
+        # Folder-authoritative reconciliation: a successful scan deactivates
+        # documents whose source files no longer exist. Preserve history.
+        deactivated = 0
+        if not errors:
+            seen = {str(p.resolve()) for p in files}
+            checkpoints = db.query(KnowledgeSyncItem).filter(
+                KnowledgeSyncItem.source_id == source.id).all()
+            for checkpoint in checkpoints:
+                if checkpoint.external_id in seen:
+                    continue
+                active_docs = db.query(KnowledgeDocument).filter(
+                    KnowledgeDocument.source_ref == checkpoint.external_id,
+                    KnowledgeDocument.project_path == source.project_path,
+                    KnowledgeDocument.status == "ACTIVE").all()
+                for doc in active_docs:
+                    # Do not deactivate unrelated documents with the same path.
+                    try:
+                        metadata = json.loads(doc.metadata_json or "{}")
+                    except (TypeError, ValueError):
+                        metadata = {}
+                    owner = (metadata.get("sync") or {}).get("source_id")
+                    if str(owner) != str(source.id):
+                        continue
+                    doc.status = "INACTIVE"
+                    deactivated += 1
+                checkpoint.status = "INACTIVE"
         db.commit()
         return {"status":"SUCCESS" if not failed else "PARTIAL","discovered":len(files),"created":created,"updated":updated,"skipped":skipped,"failed":failed,
-                "rows_imported":rows_imported,"errors":errors}
+                "rows_imported":rows_imported,"deactivated":deactivated,"errors":errors}
 
     def _sync_test_suite_folder(self, db: Session, source: KnowledgeSyncSource) -> dict[str, Any]:
         """Reconcile folder membership without deleting historical QA evidence."""

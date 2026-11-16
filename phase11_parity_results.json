@@ -1,0 +1,133 @@
+{
+  "suite": "phase11_backend_evidence_contract",
+  "generated_at": "2026-11-13T09:24:05.172527+00:00",
+  "project_path": "D:\\AIlearning\\customer-account-service",
+  "base_url": "http://127.0.0.1:8081",
+  "passed": 3,
+  "total": 3,
+  "results": [
+    {
+      "id": 1,
+      "question": "Explain the execution flow of CustomerService.replace()",
+      "checks": {
+        "direct_ask_success": true,
+        "analyse_success": true,
+        "stream_success": true,
+        "stream_finished": true,
+        "analyse_result_contract": true,
+        "stream_result_contract": true,
+        "direct_analyse_field_parity": true,
+        "analyse_stream_field_parity": true
+      },
+      "passed": true,
+      "timings_ms": {
+        "ask": 3060,
+        "analyse": 1273,
+        "stream": 1876
+      },
+      "errors": {
+        "ask": null,
+        "analyse": null,
+        "stream": null
+      },
+      "response_sources": {
+        "ask": "JAVA_ATTRIBUTE_FLOW_ANALYSIS",
+        "analyse": "JAVA_ATTRIBUTE_FLOW_ANALYSIS",
+        "stream": "JAVA_ATTRIBUTE_FLOW_ANALYSIS"
+      },
+      "events": [
+        "RUN_STARTED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STATE_SNAPSHOT",
+        "RUN_FINISHED"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Trace CustomerId from XML to the database column",
+      "checks": {
+        "direct_ask_success": true,
+        "analyse_success": true,
+        "stream_success": true,
+        "stream_finished": true,
+        "analyse_result_contract": true,
+        "stream_result_contract": true,
+        "direct_analyse_field_parity": true,
+        "analyse_stream_field_parity": true
+      },
+      "passed": true,
+      "timings_ms": {
+        "ask": 1458,
+        "analyse": 1437,
+        "stream": 1721
+      },
+      "errors": {
+        "ask": null,
+        "analyse": null,
+        "stream": null
+      },
+      "response_sources": {
+        "ask": "DETERMINISTIC_JAVA_SOURCE_TRACE",
+        "analyse": "DETERMINISTIC_JAVA_SOURCE_TRACE",
+        "stream": "DETERMINISTIC_JAVA_SOURCE_TRACE"
+      },
+      "events": [
+        "RUN_STARTED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STATE_SNAPSHOT",
+        "RUN_FINISHED"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Which classes participate in customer CRUD operations?",
+      "checks": {
+        "direct_ask_success": true,
+        "analyse_success": true,
+        "stream_success": true,
+        "stream_finished": true,
+        "analyse_result_contract": true,
+        "stream_result_contract": true,
+        "direct_analyse_field_parity": true,
+        "analyse_stream_field_parity": true
+      },
+      "passed": true,
+      "timings_ms": {
+        "ask": 28970,
+        "analyse": 23581,
+        "stream": 28159
+      },
+      "errors": {
+        "ask": null,
+        "analyse": null,
+        "stream": null
+      },
+      "response_sources": {
+        "ask": null,
+        "analyse": null,
+        "stream": null
+      },
+      "events": [
+        "RUN_STARTED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STEP_STARTED",
+        "STEP_FINISHED",
+        "STATE_SNAPSHOT",
+        "RUN_FINISHED"
+      ]
+    }
+  ],
+  "limitations": [
+    "Backend contract parity is not IntelliJ/Web rendered UI parity.",
+    "Matching JSON keys is not proof of identical answers or semantic accuracy.",
+    "The supplied Web static JS did not expose these API routes; browser path needs manual verification.",
+    "Independent LLM requests may produce different text."
+  ]
+}

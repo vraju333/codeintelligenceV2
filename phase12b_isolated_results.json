@@ -1,0 +1,138 @@
+{
+  "suite": "phase12b_isolated_document_sync",
+  "generated_at": "2026-11-16T04:00:38.157173+00:00",
+  "passed": 7,
+  "total": 8,
+  "results": [
+    {
+      "name": "First import",
+      "passed": true,
+      "details": {
+        "source_id": 1,
+        "source": "phase12-A",
+        "source_type": "DOCUMENT_FOLDER",
+        "status": "SUCCESS",
+        "discovered": 1,
+        "created": 1,
+        "updated": 0,
+        "skipped": 0,
+        "failed": 0,
+        "rows_imported": 0,
+        "deactivated": 0,
+        "errors": []
+      }
+    },
+    {
+      "name": "Unchanged dedup",
+      "passed": true,
+      "details": {
+        "source_id": 1,
+        "source": "phase12-A",
+        "source_type": "DOCUMENT_FOLDER",
+        "status": "SUCCESS",
+        "discovered": 1,
+        "created": 0,
+        "updated": 0,
+        "skipped": 1,
+        "failed": 0,
+        "rows_imported": 0,
+        "deactivated": 0,
+        "errors": []
+      }
+    },
+    {
+      "name": "Changed-file update",
+      "passed": true,
+      "details": {
+        "source_id": 1,
+        "source": "phase12-A",
+        "source_type": "DOCUMENT_FOLDER",
+        "status": "SUCCESS",
+        "discovered": 1,
+        "created": 0,
+        "updated": 1,
+        "skipped": 0,
+        "failed": 0,
+        "rows_imported": 0,
+        "deactivated": 0,
+        "errors": []
+      }
+    },
+    {
+      "name": "Project-scoped sync-all",
+      "passed": true,
+      "details": {
+        "status": "SYNCED",
+        "trigger": "MANUAL",
+        "sources": [
+          {
+            "source_id": 2,
+            "source": "phase12-B",
+            "source_type": "DOCUMENT_FOLDER",
+            "status": "SUCCESS",
+            "discovered": 1,
+            "created": 1,
+            "updated": 0,
+            "skipped": 0,
+            "failed": 0,
+            "rows_imported": 0,
+            "deactivated": 0,
+            "errors": []
+          }
+        ],
+        "indexes": {
+          "status": "SKIPPED_ISOLATED"
+        }
+      }
+    },
+    {
+      "name": "Project B evidence isolation",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "Deleted-file reconciliation",
+      "passed": true,
+      "details": {
+        "sync": {
+          "source_id": 1,
+          "source": "phase12-A",
+          "source_type": "DOCUMENT_FOLDER",
+          "status": "SUCCESS",
+          "discovered": 0,
+          "created": 0,
+          "updated": 0,
+          "skipped": 0,
+          "failed": 0,
+          "rows_imported": 0,
+          "deactivated": 1,
+          "errors": []
+        },
+        "active_documents": 0,
+        "checkpoint_status": "INACTIVE"
+      }
+    },
+    {
+      "name": "Audit history",
+      "passed": true,
+      "details": {
+        "run_count": 4
+      }
+    },
+    {
+      "name": "Scheduled run execution",
+      "passed": false,
+      "details": {
+        "status": "NOT_TESTED",
+        "reason": "Requires separate isolated scheduler process and interval observation"
+      }
+    }
+  ],
+  "error": null,
+  "isolation": "Temporary SQLite DB and temporary folders; ingestion stubbed; no external service calls",
+  "limitations": [
+    "JIRA, Excel mapping and test-suite ingestion not exercised",
+    "Scheduler interval execution not exercised",
+    "Stubbed ingestion validates sync orchestration, not actual search index rebuilding"
+  ]
+}
