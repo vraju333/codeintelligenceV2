@@ -7,6 +7,9 @@ import hashlib
 import re
 from pathlib import Path
 from collections import defaultdict, deque
+from bisect import bisect_right
+from threading import RLock
+from time import monotonic
 from services.agent.code_understanding_service import _masked, _methods, CLASS, SKIP
 
 TARGET = re.compile(r'\b([A-Z][\w$]*)\.([\w$]+)\s*\(')
@@ -40,7 +43,25 @@ def intent(q: str):
 
 def _line(s, pos): return s.count('\n', 0, pos) + 1
 
+# Short-lived, single-repository cache. Avoids reparsing thousands of files for
+# every question while keeping memory bounded to one repository per process.
+_CACHE_LOCK = RLock()
+_CACHE = {}
+_CACHE_SECONDS = 90
+
 def _project(root):
+    key = str(root.resolve())
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit and monotonic() - hit[0] < _CACHE_SECONDS:
+            return hit[1], hit[2]
+    nodes, errors = _scan_project(root)
+    with _CACHE_LOCK:
+        _CACHE.clear()
+        _CACHE[key] = (monotonic(), nodes, errors)
+    return nodes, errors
+
+def _scan_project(root):
     nodes, errors = [], []
     for p in sorted(root.rglob('*.java')):
         if SKIP.intersection(p.relative_to(root).parts): continue
@@ -51,14 +72,46 @@ def _project(root):
         masked = _masked(src)
         class_matches = list(CLASS.finditer(masked))
         methods = list(_methods(src))
+        class_positions = [x.start() for x in class_matches]
         for m in methods:
-            cls = next((x.group(1) for x in reversed(class_matches) if x.start() < m['start']), p.stem)
+            class_index = bisect_right(class_positions, m['start']) - 1
+            cls = class_matches[class_index].group(1) if class_index >= 0 else p.stem
             nodes.append(dict(id=f'{p.relative_to(root).as_posix()}::{cls}.{m["name"]}@{m["line_number"]}',
                 cls=cls, name=m['name'], signature=m['signature'], file=p.relative_to(root).as_posix(),
                 line=m['line_number'], sha256=hashlib.sha256(raw).hexdigest()[:12],
                 source=m['source'], masked=masked[m['start']:m['end']], offset=m['start'], full=src,
                 method=m))
     return nodes, errors
+
+def _cached_calls(root, nodes, byname):
+    key = str(root.resolve())
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry and entry[1] is nodes and len(entry) > 3:
+            return entry[3]
+    calls = {n['id']: _calls(n, byname) for n in nodes}
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry and entry[1] is nodes:
+            _CACHE[key] = (*entry[:3], calls)
+    return calls
+
+def _cached_reverse(root, nodes, calls):
+    key = str(root.resolve())
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry and entry[1] is nodes and len(entry) > 4:
+            return entry[4]
+    reverse = defaultdict(list)
+    for owner in nodes:
+        for edge in calls[owner['id']]:
+            for target in edge['targets']:
+                reverse[target].append(owner)
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry and entry[1] is nodes and len(entry) > 3:
+            _CACHE[key] = (*entry[:4], reverse)
+    return reverse
 
 def _types(node):
     """Conservative lexical receiver bindings from fields, parameters and locals."""
@@ -170,16 +223,13 @@ def answer(query: str, project_path: str | None):
     nodes, errors = _project(root)
     byname = defaultdict(list)
     for n in nodes: byname[n['name']].append(n)
-    calls = {n['id']:_calls(n,byname) for n in nodes}
+    # Reuse the expensive full-repository call graph across repeated questions.
+    calls = _cached_calls(root, nodes, byname)
     selected = _selected(query,mode,nodes)
     # Expand both incoming and outgoing lexical candidates, bounded to protect large projects.
     visited, queue = {}, deque((n,0) for n in selected)
     index = {n['id']:n for n in nodes}
-    reverse = defaultdict(list)
-    for owner in nodes:
-        for edge in calls[owner['id']]:
-            for target in edge['targets']:
-                reverse[target].append(owner)
+    reverse = _cached_reverse(root, nodes, calls)
     while queue and len(visited)<48:
         n, depth = queue.popleft()
         if n['id'] in visited: continue
@@ -214,7 +264,7 @@ def answer(query: str, project_path: str | None):
     for n in visited.values():
         lines.append(f'\nMETHOD {n["cls"]}.{n["name"]} — {n["file"]}:{n["line"]} [SHA256 {n["sha256"]}] {n["signature"]}')
         for c in calls[n['id']]:
-            candidate_names=[next((x['cls']+'.'+x['name'] for x in nodes if x['id']==t),t) for t in c['targets'][:6]]
+            candidate_names=[(index[t]['cls']+'.'+index[t]['name']) if t in index else t for t in c['targets'][:6]]
             lines.append(f'  CALL {n["file"]}:{c["line"]} {c["expression"]} => {", ".join(candidate_names) or "UNRESOLVED"} [{c["status"]}]')
             rows.append(c)
         if mode in ('branches', 'impact'):

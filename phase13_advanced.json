@@ -1,0 +1,1415 @@
+{
+  "suite": "phase13_consolidated_validation",
+  "generated_at": "2026-11-24T16:42:07.844936+00:00",
+  "base_url": "http://127.0.0.1:8081",
+  "projects": {
+    "java": {
+      "path": "D:\\AIlearning\\spring-framework",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    }
+  },
+  "indexing_performed": false,
+  "passed": 8,
+  "failed": 7,
+  "manual_review": 10,
+  "results": [
+    {
+      "name": "java: repository inventory",
+      "status": "PASS",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    },
+    {
+      "name": "backend API available",
+      "status": "PASS",
+      "http_status": 200,
+      "elapsed_ms": 347,
+      "error": null
+    },
+    {
+      "name": "java: project selection",
+      "status": "PASS",
+      "http_status": 200,
+      "elapsed_ms": 719,
+      "error": null
+    },
+    {
+      "name": "java: architecture API response",
+      "status": "PASS",
+      "median_ms": 52892,
+      "max_ms": 57985,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 57985,
+          "response_chars": 2953,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebMvcStompEndpointRegistry**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org",
+          "response": {
+            "evidence_integrity": {
+              "verified_java_impact": null,
+              "verified_current_change_traceability": null,
+              "historical_tools_executed": [],
+              "jira_coverage": {},
+              "live_source_files": [
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\StompWebSocketIntegrationTests.java",
+                  "sha256": "bfbdc6aee9fbe1113121136e6c4699e6c8b1ba0398edbb8518dccda1d3a1f42a",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandlerTests.java",
+                  "sha256": "d13cd646d2a21ebe5a7a65fde22c5368d39aeb058f74c045ccc1f2cbd8c62fb2",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurationSupportTests.java",
+                  "sha256": "e0b5812e2d2295be0491e29b33ccad4c2880cfe48c91fe3d4cfe4fd7e0e6f12e",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java",
+                  "sha256": "2e18d1689c711fc810b71f2f32db7d622f284a96c2bcd03c59fd1f6304ae2ab3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebMvcStompEndpointRegistry.java",
+                  "sha256": "189260bee5ca87699d4ca0ed69045fdbe57ed01d755940780222e9517dd44cc3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurer.java",
+                  "sha256": "9c873f27f7a4777ef9733414325011cd0b82b8bbce40c84bad0566347044e01f",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\ComplexWebApplicationContext.java",
+                  "sha256": "04656dc535381b65450d9ed22ac7ca864fbbe75d616bbfccbbeee5b425f6c163",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\DispatcherServletTests.java",
+                  "sha256": "c73422e12027ccd603324c94d3f5183d1c8707bb7a813a780e3a12e64976191d",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\SimpleWebApplicationContext.java",
+                  "sha256": "2544bd2ac520c4d68128fcce6e165688f926cedf950c455922a5ae4d7a1fef3b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\config\\MvcNamespaceTests.java",
+                  "sha256": "db4bd09f02f2bf35654377f56498437f9ee2c26b0c7f56ee3a0ca148548cef75",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\TomcatWebSocketTestServer.java",
+                  "sha256": "fbb642d680cc01f2b1bc8d194d84d8ed0e8f276c7475673a23932e2ea1b7b957",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\HandlersBeanDefinitionParserTests.java",
+                  "sha256": "25ff4cdd68b2dd33c66c663fde83dc081516eb9a66dcf1baeed171a8cd0ae940",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\MessageBrokerBeanDefinitionParserTests.java",
+                  "sha256": "c851faf1d1451d1cd9b9a79f5d8c3e95c28dc8d06196eac0d5e9f7e690e2eadf",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java",
+                  "sha256": "27b15220972330995f52d7d2ab49b27b21a58d4e34efc6f4d98fccee2ce0216c",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\client\\SockJsClientTests.java",
+                  "sha256": "5c85f1913dd0fa1997e85b00814b854b6cc909a8f788e9446764918ea7151301",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\support\\SockJsServiceTests.java",
+                  "sha256": "d9162ca0d04530ae2280f47f0bf51f06fdfc7f0a1e9c03b583fd24e8fa2ec56b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\DefaultSockJsServiceTests.java",
+                  "sha256": "41ce34dd72e813b630aedb4550b58eed96c3d250d05960762e0d364363b3191a",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpReceivingTransportHandlerTests.java",
+                  "sha256": "1b58774b37c90a1b94b1fe3315c9e9147898214662d8410f032332885d0fc4e4",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpSendingTransportHandlerTests.java",
+                  "sha256": "a1fe7d1d3183686b282fcc78336838e530ea50936b54be752e1990ba7d506bba",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\SockJsWebSocketHandlerTests.java",
+                  "sha256": "97f385af998b216614faba3fadad35344e32d9d81894bc174405bb7887de98f3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java",
+                  "sha256": "77bf3371b19068516891713ac39844633e7b5cb82a8bf6d893c333691022f47f",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\jmh\\java\\org\\springframework\\web\\util\\pattern\\PathMatchingBenchmark.java",
+                  "sha256": "e57dcc32a5226c066b95dafad2fdc86a6fd5f7eec6db20f3a653b7aff0cde761",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisorTests.java",
+                  "sha256": "46b7f9b3e0accff2fcd27c510cf461605cbf0647807a267d167fed94d4711eb1",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationInterceptorTests.java",
+                  "sha256": "f8607276325b492ef5f3c2dc46f0e0608bf70f93f9905d0cb854b3505a9555ff",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessorTests.java",
+                  "sha256": "89a4b2a3e527d8caa1e43b0de0f865e44c7e37a3ee5dfc063e4368c876c76c36",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\transaction\\annotation\\EnableTransactionManagement.java",
+                  "sha256": "08f546ca07dac473f115ea9a5b5baa38fbf5e5cbaa891bfbabe2b2ebda6a9de2",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\package-info.java",
+                  "sha256": "b1778108c5b6588e236d0d44fbfce7c934b8948b73cf592895b1f3b94fc9c979",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisor.java",
+                  "sha256": "c1568fa28081e013fd3e177b24b7a7ec078e66cbc7193f4ecbc415cbc76d021b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessor.java",
+                  "sha256": "af1fedc75147f029cb3084eb234d9fa33f49e5e5110cf700c6b514cd6c963560",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java",
+                  "sha256": "e5b06382ddbc164ce9d4b06b2716591743d12ca3bfdff92451815d34dc0a1851",
+                  "source_kind": "LIVE_WORKING_TREE"
+                }
+              ],
+              "source_search_only": true,
+              "source_matches": [
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\StompWebSocketIntegrationTests.java",
+                  "line": 53,
+                  "source": "import org.springframework.messaging.simp.config.MessageBrokerRegistry;\nimport org.springframework.messaging.simp.stomp.StompCommand;\nimport org.springframework.messaging.simp.stomp.StompDecoder;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.socket.AbstractWebSocketIntegrationTests;\nimport org.springframework.web.socket.TextMessage;\nimport org.springframework.web.socket.WebSocketSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandlerTests.java",
+                  "line": 34,
+                  "source": "import org.springframework.messaging.simp.SimpMessageSendingOperations;\nimport org.springframework.messaging.simp.SimpMessagingTemplate;\nimport org.springframework.messaging.support.MessageBuilder;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.bind.annotation.ControllerAdvice;\n\nimport static org.assertj.core.api.Assertions.assertThat;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurationSupportTests.java",
+                  "line": 52,
+                  "source": "import org.springframework.messaging.support.ImmutableMessageChannelInterceptor;\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\nimport org.springframework.web.socket.WebSocketHandler;\nimport org.springframework.web.socket.WebSocketSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java",
+                  "line": 31,
+                  "source": "import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\nimport org.springframework.messaging.simp.SimpMessageSendingOperations;\nimport org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\nimport org.springframework.web.method.ControllerAdviceBean;\n\n/**\n * A subclass of {@link SimpAnnotationMethodMessageHandler} to provide support"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebMvcStompEndpointRegistry.java",
+                  "line": 167,
+                  "source": "\t}\n\n\t/**\n\t * Return a handler mapping with the mapped ViewControllers.\n\t */\n\t@SuppressWarnings(\"removal\")\n\tpublic AbstractHandlerMapping getHandlerMapping() {"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurer.java",
+                  "line": 75,
+                  "source": "\t}\n\n\t/**\n\t * Add resolvers to support custom controller method argument types.\n\t * <p>This does not override the built-in support for resolving handler\n\t * method arguments. To customize the built-in support for argument\n\t * resolution, configure {@code SimpAnnotationMethodMessageHandler} directly."
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\ComplexWebApplicationContext.java",
+                  "line": 62,
+                  "source": "import org.springframework.web.servlet.handler.UserRoleAuthorizationInterceptor;\nimport org.springframework.web.servlet.i18n.LocaleChangeInterceptor;\nimport org.springframework.web.servlet.i18n.SessionLocaleResolver;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.mvc.ParameterizableViewController;\nimport org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;\nimport org.springframework.web.servlet.support.RequestContext;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\DispatcherServletTests.java",
+                  "line": 61,
+                  "source": "import org.springframework.web.multipart.MultipartResolver;\nimport org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\nimport org.springframework.web.testfixture.servlet.MockHttpServletRequest;\nimport org.springframework.web.testfixture.servlet.MockHttpServletResponse;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\SimpleWebApplicationContext.java",
+                  "line": 30,
+                  "source": "import org.springframework.web.context.support.StaticWebApplicationContext;\nimport org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;\nimport org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.support.RequestContextUtils;\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\config\\MvcNamespaceTests.java",
+                  "line": 66,
+                  "source": "import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter;\nimport org.springframework.http.converter.xml.MappingJackson2XmlHttpMessageConverter;\nimport org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.util.AntPathMatcher;\nimport org.springframework.util.PathMatcher;\nimport org.springframework.validation.BindingResult;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\TomcatWebSocketTestServer.java",
+                  "line": 66,
+                  "source": "\t\tthis.tomcatServer = new Tomcat();\n\t\tthis.tomcatServer.setBaseDir(baseDirPath);\n\t\tthis.tomcatServer.setPort(0);\n\t\tthis.tomcatServer.getService().addConnector(connector);\n\t\tthis.tomcatServer.setConnector(connector);\n\t}\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\HandlersBeanDefinitionParserTests.java",
+                  "line": 49,
+                  "source": "import org.springframework.web.socket.server.support.DefaultHandshakeHandler;\nimport org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\nimport org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.SockJsService;\nimport org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\MessageBrokerBeanDefinitionParserTests.java",
+                  "line": 88,
+                  "source": "import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportType;\nimport org.springframework.web.socket.sockjs.transport.handler.DefaultSockJsService;\nimport org.springframework.web.socket.sockjs.transport.handler.WebSocketTransportHandler;\nimport org.springframework.web.testfixture.servlet.MockServletContext;\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java",
+                  "line": 75,
+                  "source": "\tstatic class Config {\n\n\t\t@Bean\n\t\tEchoService echoService() {\n\t\t\treturn new EchoService();\n\t\t}\n\t}"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\client\\SockJsClientTests.java",
+                  "line": 156,
+                  "source": "\n\t@Test\n\tvoid connectInfoRequestFailure() {\n\t\tHttpServerErrorException exception = new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE);\n\t\tgiven(this.infoReceiver.executeInfoRequest(any(), any())).willThrow(exception);\n\t\tthis.sockJsClient.execute(handler, URL).whenComplete(this.connectCallback);\n\t\tverify(this.connectCallback).accept(null, exception);"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\support\\SockJsServiceTests.java",
+                  "line": 46,
+                  "source": "import static org.mockito.Mockito.verify;\n\n/**\n * Test fixture for {@link AbstractSockJsService}.\n *\n * @author Rossen Stoyanchev\n * @author Sebastien Deleuze"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\DefaultSockJsServiceTests.java",
+                  "line": 41,
+                  "source": "import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\nimport org.springframework.web.socket.sockjs.transport.SockJsSessionFactory;\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportHandlingSockJsService;\nimport org.springframework.web.socket.sockjs.transport.TransportType;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\nimport org.springframework.web.socket.sockjs.transport.session.TestSockJsSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpReceivingTransportHandlerTests.java",
+                  "line": 26,
+                  "source": "import org.springframework.web.socket.WebSocketHandler;\nimport org.springframework.web.socket.sockjs.SockJsMessageDeliveryException;\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\nimport org.springframework.web.socket.sockjs.transport.session.TestHttpSockJsSession;\n\nimport static java.nio.charset.StandardCharsets.UTF_8;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpSendingTransportHandlerTests.java",
+                  "line": 31,
+                  "source": "import org.springframework.web.socket.sockjs.frame.SockJsFrameFormat;\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StreamingSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\n\nimport static org.assertj.core.api.Assertions.assertThat;\nimport static org.mockito.ArgumentMatchers.any;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\SockJsWebSocketHandlerTests.java",
+                  "line": 49,
+                  "source": "\t\thandler.addProtocolHandler(stompHandler);\n\n\t\tTaskScheduler scheduler = mock();\n\t\tDefaultSockJsService service = new DefaultSockJsService(scheduler);\n\t\tWebSocketServerSockJsSession session = new WebSocketServerSockJsSession(\"1\", service, handler, null);\n\t\tSockJsWebSocketHandler sockJsHandler = new SockJsWebSocketHandler(service, handler, session);\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java",
+                  "line": 61,
+                  "source": " * <pre class=\"code\">\n * GenericWebApplicationContext context = new GenericWebApplicationContext();\n * AnnotatedBeanDefinitionReader reader = new AnnotatedBeanDefinitionReader(context);\n * reader.register(AppConfig.class, UserController.class, UserRepository.class);</pre>\n *\n * <p>If you intend to implement a {@code WebApplicationContext} that reads bean definitions\n * from configuration files, consider deriving from {@link AbstractRefreshableWebApplicationContext},"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\jmh\\java\\org\\springframework\\web\\util\\pattern\\PathMatchingBenchmark.java",
+                  "line": 233,
+                  "source": "\t\tstatic List<Route> captureRoutes() {\n\t\t\treturn Arrays.asList(\n\t\t\t\t\tnew Route(\"/guides\"),\n\t\t\t\t\tnew Route(\"/guides/gs/{repositoryName}\",\n\t\t\t\t\t\t\t\"/guides/gs/rest-service\", \"/guides/gs/scheduling-tasks\",\n\t\t\t\t\t\t\t\"/guides/gs/consuming-rest\", \"/guides/gs/relational-data-access\"),\n\t\t\t\t\tnew Route(\"/projects\"),"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisorTests.java",
+                  "line": 32,
+                  "source": "import org.springframework.dao.InvalidDataAccessApiUsageException;\nimport org.springframework.dao.support.MapPersistenceExceptionTranslator;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\nimport org.springframework.stereotype.Repository;\n\nimport static org.assertj.core.api.Assertions.assertThatExceptionOfType;\nimport static org.assertj.core.api.Assertions.assertThatRuntimeException;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationInterceptorTests.java",
+                  "line": 36,
+                  "source": "import org.springframework.dao.support.ChainedPersistenceExceptionTranslator;\nimport org.springframework.dao.support.PersistenceExceptionTranslationInterceptor;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\nimport org.springframework.stereotype.Repository;\n\nimport static org.assertj.core.api.Assertions.assertThat;\nimport static org.assertj.core.api.Assertions.assertThatThrownBy;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessorTests.java",
+                  "line": 33,
+                  "source": "import org.springframework.context.support.GenericApplicationContext;\nimport org.springframework.dao.DataAccessException;\nimport org.springframework.dao.DataAccessResourceFailureException;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterface;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterfaceImpl;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.StereotypedRepositoryInterfaceImpl;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\transaction\\annotation\\EnableTransactionManagement.java",
+                  "line": 48,
+                  "source": " * public class AppConfig {\n *\n *     &#064;Bean\n *     public FooRepository fooRepository() {\n *         // configure and return a class having &#064;Transactional methods\n *         return new JdbcFooRepository(dataSource());\n *     }"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\package-info.java",
+                  "line": 3,
+                  "source": "/**\n * Annotation support for DAOs. Contains a bean post-processor for translating\n * persistence exceptions based on a repository stereotype annotation.\n */\n@NullMarked\npackage org.springframework.dao.annotation;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisor.java",
+                  "line": 31,
+                  "source": "import org.springframework.dao.support.PersistenceExceptionTranslator;\n\n/**\n * Spring AOP exception translation aspect for use at Repository or DAO layer level.\n * Translates native persistence exceptions into Spring's DataAccessException hierarchy,\n * based on a given PersistenceExceptionTranslator.\n *"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessor.java",
+                  "line": 24,
+                  "source": "import org.springframework.aop.framework.autoproxy.AbstractBeanFactoryAwareAdvisingPostProcessor;\nimport org.springframework.beans.factory.BeanFactory;\nimport org.springframework.beans.factory.ListableBeanFactory;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.util.Assert;\n\n/**"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java",
+                  "line": 32,
+                  "source": "import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;\nimport org.springframework.orm.jpa.vendor.Database;\nimport org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;\nimport org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\nimport org.springframework.test.context.orm.jpa.domain.Person;\nimport org.springframework.transaction.annotation.EnableTransactionManagement;\n"
+                }
+              ],
+              "rules": {
+                "scenario": "Scenario existence or shared call flow is not confirmed Jira test coverage.",
+                "source": "Only an exact file read with fingerprint proves a live working-tree source snapshot.",
+                "confidence": "Do not invent numerical confidence percentages."
+              }
+            },
+            "query": "Identify the main controllers, services and repositories in this project, with source file evidence.",
+            "provider": "openai",
+            "tools_available": [
+              "current_change_traceability",
+              "jira_indexing_status",
+              "attribute_jira_lookup",
+              "git_history",
+              "live_jira_issue",
+              "engineering_assistant",
+              "release_regression_intelligence",
+              "java_source_search",
+              "enterprise_hybrid_search",
+              "rag_search",
+              "graph_search",
+              "unified_knowledge_search",
+              "mapping_lineage",
+              "mapping_document_catalog",
+              "mapping_document_rows",
+              "mapping_source_lineage",
+              "mapping_graph_lineage",
+              "mapping_history",
+              "mapping_compare",
+              "mapping_validation",
+              "mapping_change_impact",
+              "mapping_quality",
+              "mapping_intelligence",
+              "control_flow_analysis",
+              "data_flow_analysis",
+              "shared_component_impact",
+              "deep_code_intelligence",
+              "static_code_analysis",
+              "scenario_impact",
+              "git_scenario_impact",
+              "git_sdlc_traceability",
+              "attribute_test_evidence",
+              "project_version_comparison",
+              "sdlc_audit_history",
+              "baseline_history",
+              "git_change_analysis",
+              "git_requirement_correlation"
+            ],
+            "tools_selected": [
+              "java_source_search",
+              "java_source_search",
+              "java_source_search"
+            ],
+            "tool_calls": [
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Controller",
+                  "top_k": 10
+                },
+                "id": "call_Y2HexlZEaCjn9YfhBu8Rpwka"
+              },
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Service",
+                  "top_k": 10
+                },
+                "id": "call_EEuXgxKoA9RdjIjdSQOuclGr"
+              },
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Repository",
+                  "top_k": 10
+                },
+                "id": "call_cIDRukSge5uTL9LsOvWK3vPK"
+              }
+            ],
+            "answer": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebMvcStompEndpointRegistry**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebMvcStompEndpointRegistry.java`\n   - **Line Number:** 167\n   - **Source:** \n     ```java\n     public AbstractHandlerMapping getHandlerMapping() {\n     ```\n\n3. **DispatcherServletTests**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\DispatcherServletTests.java`\n   - **Line Number:** 61\n   - **Source:** \n     ```java\n     import org.springframework.web.multipart.MultipartResolver;\n     import org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;\n     ```\n\n### Services\n1. **EchoService**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java`\n   - **Line Number:** 75\n   - **Source:** \n     ```java\n     @Bean\n     EchoService echoService() {\n         return new EchoService();\n     }\n     ```\n\n2. **SockJsService**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\support\\SockJsServiceTests.java`\n   - **Line Number:** 46\n   - **Source:** \n     ```java\n     import org.springframework.web.socket.sockjs.transport.handler.DefaultSockJsService;\n     ```\n\n### Repositories\n1. **UserRepository**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java`\n   - **Line Number:** 61\n   - **Source:** \n     ```java\n     reader.register(AppConfig.class, UserController.class, UserRepository.class);\n     ```\n\n2. **JpaPersonRepository**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java`\n   - **Line Number:** 32\n   - **Source:** \n     ```java\n     import org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\n     ```\n\nThese findings are based on the current Java source code evidence. If you need further details or additional components, feel free to ask!",
+            "tool_results": [
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_Y2HexlZEaCjn9YfhBu8Rpwka",
+                "content": "{\"query\": \"Controller\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\StompWebSocketIntegrationTests.java\", \"line_number\": 53, \"source\": \"import org.springframework.messaging.simp.config.MessageBrokerRegistry;\\nimport org.springframework.messaging.simp.stomp.StompCommand;\\nimport org.springframework.messaging.simp.stomp.StompDecoder;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.socket.AbstractWebSocketIntegrationTests;\\nimport org.springframework.web.socket.TextMessage;\\nimport org.springframework.web.socket.WebSocketSession;\", \"sha256\": \"bfbdc6aee9fbe1113121136e6c4699e6c8b1ba0398edbb8518dccda1d3a1f42a\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\WebSocketAnnotationMethodMessageHandlerTests.java\", \"line_number\": 34, \"source\": \"import org.springframework.messaging.simp.SimpMessageSendingOperations;\\nimport org.springframework.messaging.simp.SimpMessagingTemplate;\\nimport org.springframework.messaging.support.MessageBuilder;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.bind.annotation.ControllerAdvice;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\", \"sha256\": \"d13cd646d2a21ebe5a7a65fde22c5368d39aeb058f74c045ccc1f2cbd8c62fb2\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebSocketMessageBrokerConfigurationSupportTests.java\", \"line_number\": 52, \"source\": \"import org.springframework.messaging.support.ImmutableMessageChannelInterceptor;\\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;\\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\\nimport org.springframework.web.socket.WebSocketHandler;\\nimport org.springframework.web.socket.WebSocketSession;\", \"sha256\": \"e0b5812e2d2295be0491e29b33ccad4c2880cfe48c91fe3d4cfe4fd7e0e6f12e\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\WebSocketAnnotationMethodMessageHandler.java\", \"line_number\": 31, \"source\": \"import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\\nimport org.springframework.messaging.simp.SimpMessageSendingOperations;\\nimport org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\\nimport org.springframework.web.method.ControllerAdviceBean;\\n\\n/**\\n * A subclass of {@link SimpAnnotationMethodMessageHandler} to provide support\", \"sha256\": \"2e18d1689c711fc810b71f2f32db7d622f284a96c2bcd03c59fd1f6304ae2ab3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebMvcStompEndpointRegistry.java\", \"line_number\": 167, \"source\": \"\\t}\\n\\n\\t/**\\n\\t * Return a handler mapping with the mapped ViewControllers.\\n\\t */\\n\\t@SuppressWarnings(\\\"removal\\\")\\n\\tpublic AbstractHandlerMapping getHandlerMapping() {\", \"sha256\": \"189260bee5ca87699d4ca0ed69045fdbe57ed01d755940780222e9517dd44cc3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebSocketMessageBrokerConfigurer.java\", \"line_number\": 75, \"source\": \"\\t}\\n\\n\\t/**\\n\\t * Add resolvers to support custom controller method argument types.\\n\\t * <p>This does not override the built-in support for resolving handler\\n\\t * method arguments. To customize the built-in support for argument\\n\\t * resolution, configure {@code SimpAnnotationMethodMessageHandler} directly.\", \"sha256\": \"9c873f27f7a4777ef9733414325011cd0b82b8bbce40c84bad0566347044e01f\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\ComplexWebApplicationContext.java\", \"line_number\": 62, \"source\": \"import org.springframework.web.servlet.handler.UserRoleAuthorizationInterceptor;\\nimport org.springframework.web.servlet.i18n.LocaleChangeInterceptor;\\nimport org.springframework.web.servlet.i18n.SessionLocaleResolver;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.mvc.ParameterizableViewController;\\nimport org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;\\nimport org.springframework.web.servlet.support.RequestContext;\", \"sha256\": \"04656dc535381b65450d9ed22ac7ca864fbbe75d616bbfccbbeee5b425f6c163\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\DispatcherServletTests.java\", \"line_number\": 61, \"source\": \"import org.springframework.web.multipart.MultipartResolver;\\nimport org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;\\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\\nimport org.springframework.web.testfixture.servlet.MockHttpServletRequest;\\nimport org.springframework.web.testfixture.servlet.MockHttpServletResponse;\", \"sha256\": \"c73422e12027ccd603324c94d3f5183d1c8707bb7a813a780e3a12e64976191d\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\SimpleWebApplicationContext.java\", \"line_number\": 30, \"source\": \"import org.springframework.web.context.support.StaticWebApplicationContext;\\nimport org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;\\nimport org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.support.RequestContextUtils;\\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\\n\", \"sha256\": \"2544bd2ac520c4d68128fcce6e165688f926cedf950c455922a5ae4d7a1fef3b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\config\\\\MvcNamespaceTests.java\", \"line_number\": 66, \"source\": \"import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter;\\nimport org.springframework.http.converter.xml.MappingJackson2XmlHttpMessageConverter;\\nimport org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.util.AntPathMatcher;\\nimport org.springframework.util.PathMatcher;\\nimport org.springframework.validation.BindingResult;\", \"sha256\": \"db4bd09f02f2bf35654377f56498437f9ee2c26b0c7f56ee3a0ca148548cef75\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Controller\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              },
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_EEuXgxKoA9RdjIjdSQOuclGr",
+                "content": "{\"query\": \"Service\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\TomcatWebSocketTestServer.java\", \"line_number\": 66, \"source\": \"\\t\\tthis.tomcatServer = new Tomcat();\\n\\t\\tthis.tomcatServer.setBaseDir(baseDirPath);\\n\\t\\tthis.tomcatServer.setPort(0);\\n\\t\\tthis.tomcatServer.getService().addConnector(connector);\\n\\t\\tthis.tomcatServer.setConnector(connector);\\n\\t}\\n\", \"sha256\": \"fbb642d680cc01f2b1bc8d194d84d8ed0e8f276c7475673a23932e2ea1b7b957\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\HandlersBeanDefinitionParserTests.java\", \"line_number\": 49, \"source\": \"import org.springframework.web.socket.server.support.DefaultHandshakeHandler;\\nimport org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\\nimport org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.SockJsService;\\nimport org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;\\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\", \"sha256\": \"25ff4cdd68b2dd33c66c663fde83dc081516eb9a66dcf1baeed171a8cd0ae940\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\MessageBrokerBeanDefinitionParserTests.java\", \"line_number\": 88, \"source\": \"import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportType;\\nimport org.springframework.web.socket.sockjs.transport.handler.DefaultSockJsService;\\nimport org.springframework.web.socket.sockjs.transport.handler.WebSocketTransportHandler;\\nimport org.springframework.web.testfixture.servlet.MockServletContext;\\n\", \"sha256\": \"c851faf1d1451d1cd9b9a79f5d8c3e95c28dc8d06196eac0d5e9f7e690e2eadf\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\handler\\\\BeanCreatingHandlerProviderTests.java\", \"line_number\": 75, \"source\": \"\\tstatic class Config {\\n\\n\\t\\t@Bean\\n\\t\\tEchoService echoService() {\\n\\t\\t\\treturn new EchoService();\\n\\t\\t}\\n\\t}\", \"sha256\": \"27b15220972330995f52d7d2ab49b27b21a58d4e34efc6f4d98fccee2ce0216c\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\client\\\\SockJsClientTests.java\", \"line_number\": 156, \"source\": \"\\n\\t@Test\\n\\tvoid connectInfoRequestFailure() {\\n\\t\\tHttpServerErrorException exception = new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE);\\n\\t\\tgiven(this.infoReceiver.executeInfoRequest(any(), any())).willThrow(exception);\\n\\t\\tthis.sockJsClient.execute(handler, URL).whenComplete(this.connectCallback);\\n\\t\\tverify(this.connectCallback).accept(null, exception);\", \"sha256\": \"5c85f1913dd0fa1997e85b00814b854b6cc909a8f788e9446764918ea7151301\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\support\\\\SockJsServiceTests.java\", \"line_number\": 46, \"source\": \"import static org.mockito.Mockito.verify;\\n\\n/**\\n * Test fixture for {@link AbstractSockJsService}.\\n *\\n * @author Rossen Stoyanchev\\n * @author Sebastien Deleuze\", \"sha256\": \"d9162ca0d04530ae2280f47f0bf51f06fdfc7f0a1e9c03b583fd24e8fa2ec56b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\DefaultSockJsServiceTests.java\", \"line_number\": 41, \"source\": \"import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\\nimport org.springframework.web.socket.sockjs.transport.SockJsSessionFactory;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandlingSockJsService;\\nimport org.springframework.web.socket.sockjs.transport.TransportType;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\nimport org.springframework.web.socket.sockjs.transport.session.TestSockJsSession;\", \"sha256\": \"41ce34dd72e813b630aedb4550b58eed96c3d250d05960762e0d364363b3191a\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\HttpReceivingTransportHandlerTests.java\", \"line_number\": 26, \"source\": \"import org.springframework.web.socket.WebSocketHandler;\\nimport org.springframework.web.socket.sockjs.SockJsMessageDeliveryException;\\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\nimport org.springframework.web.socket.sockjs.transport.session.TestHttpSockJsSession;\\n\\nimport static java.nio.charset.StandardCharsets.UTF_8;\", \"sha256\": \"1b58774b37c90a1b94b1fe3315c9e9147898214662d8410f032332885d0fc4e4\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\HttpSendingTransportHandlerTests.java\", \"line_number\": 31, \"source\": \"import org.springframework.web.socket.sockjs.frame.SockJsFrameFormat;\\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StreamingSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\\nimport static org.mockito.ArgumentMatchers.any;\", \"sha256\": \"a1fe7d1d3183686b282fcc78336838e530ea50936b54be752e1990ba7d506bba\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\SockJsWebSocketHandlerTests.java\", \"line_number\": 49, \"source\": \"\\t\\thandler.addProtocolHandler(stompHandler);\\n\\n\\t\\tTaskScheduler scheduler = mock();\\n\\t\\tDefaultSockJsService service = new DefaultSockJsService(scheduler);\\n\\t\\tWebSocketServerSockJsSession session = new WebSocketServerSockJsSession(\\\"1\\\", service, handler, null);\\n\\t\\tSockJsWebSocketHandler sockJsHandler = new SockJsWebSocketHandler(service, handler, session);\\n\", \"sha256\": \"97f385af998b216614faba3fadad35344e32d9d81894bc174405bb7887de98f3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Service\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              },
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_cIDRukSge5uTL9LsOvWK3vPK",
+                "content": "{\"query\": \"Repository\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-web\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\context\\\\support\\\\GenericWebApplicationContext.java\", \"line_number\": 61, \"source\": \" * <pre class=\\\"code\\\">\\n * GenericWebApplicationContext context = new GenericWebApplicationContext();\\n * AnnotatedBeanDefinitionReader reader = new AnnotatedBeanDefinitionReader(context);\\n * reader.register(AppConfig.class, UserController.class, UserRepository.class);</pre>\\n *\\n * <p>If you intend to implement a {@code WebApplicationContext} that reads bean definitions\\n * from configuration files, consider deriving from {@link AbstractRefreshableWebApplicationContext},\", \"sha256\": \"77bf3371b19068516891713ac39844633e7b5cb82a8bf6d893c333691022f47f\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-web\\\\src\\\\jmh\\\\java\\\\org\\\\springframework\\\\web\\\\util\\\\pattern\\\\PathMatchingBenchmark.java\", \"line_number\": 233, \"source\": \"\\t\\tstatic List<Route> captureRoutes() {\\n\\t\\t\\treturn Arrays.asList(\\n\\t\\t\\t\\t\\tnew Route(\\\"/guides\\\"),\\n\\t\\t\\t\\t\\tnew Route(\\\"/guides/gs/{repositoryName}\\\",\\n\\t\\t\\t\\t\\t\\t\\t\\\"/guides/gs/rest-service\\\", \\\"/guides/gs/scheduling-tasks\\\",\\n\\t\\t\\t\\t\\t\\t\\t\\\"/guides/gs/consuming-rest\\\", \\\"/guides/gs/relational-data-access\\\"),\\n\\t\\t\\t\\t\\tnew Route(\\\"/projects\\\"),\", \"sha256\": \"e57dcc32a5226c066b95dafad2fdc86a6fd5f7eec6db20f3a653b7aff0cde761\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationAdvisorTests.java\", \"line_number\": 32, \"source\": \"import org.springframework.dao.InvalidDataAccessApiUsageException;\\nimport org.springframework.dao.support.MapPersistenceExceptionTranslator;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\\nimport org.springframework.stereotype.Repository;\\n\\nimport static org.assertj.core.api.Assertions.assertThatExceptionOfType;\\nimport static org.assertj.core.api.Assertions.assertThatRuntimeException;\", \"sha256\": \"46b7f9b3e0accff2fcd27c510cf461605cbf0647807a267d167fed94d4711eb1\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationInterceptorTests.java\", \"line_number\": 36, \"source\": \"import org.springframework.dao.support.ChainedPersistenceExceptionTranslator;\\nimport org.springframework.dao.support.PersistenceExceptionTranslationInterceptor;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\\nimport org.springframework.stereotype.Repository;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\\nimport static org.assertj.core.api.Assertions.assertThatThrownBy;\", \"sha256\": \"f8607276325b492ef5f3c2dc46f0e0608bf70f93f9905d0cb854b3505a9555ff\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationPostProcessorTests.java\", \"line_number\": 33, \"source\": \"import org.springframework.context.support.GenericApplicationContext;\\nimport org.springframework.dao.DataAccessException;\\nimport org.springframework.dao.DataAccessResourceFailureException;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterface;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterfaceImpl;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.StereotypedRepositoryInterfaceImpl;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\", \"sha256\": \"89a4b2a3e527d8caa1e43b0de0f865e44c7e37a3ee5dfc063e4368c876c76c36\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\transaction\\\\annotation\\\\EnableTransactionManagement.java\", \"line_number\": 48, \"source\": \" * public class AppConfig {\\n *\\n *     &#064;Bean\\n *     public FooRepository fooRepository() {\\n *         // configure and return a class having &#064;Transactional methods\\n *         return new JdbcFooRepository(dataSource());\\n *     }\", \"sha256\": \"08f546ca07dac473f115ea9a5b5baa38fbf5e5cbaa891bfbabe2b2ebda6a9de2\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\package-info.java\", \"line_number\": 3, \"source\": \"/**\\n * Annotation support for DAOs. Contains a bean post-processor for translating\\n * persistence exceptions based on a repository stereotype annotation.\\n */\\n@NullMarked\\npackage org.springframework.dao.annotation;\", \"sha256\": \"b1778108c5b6588e236d0d44fbfce7c934b8948b73cf592895b1f3b94fc9c979\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationAdvisor.java\", \"line_number\": 31, \"source\": \"import org.springframework.dao.support.PersistenceExceptionTranslator;\\n\\n/**\\n * Spring AOP exception translation aspect for use at Repository or DAO layer level.\\n * Translates native persistence exceptions into Spring's DataAccessException hierarchy,\\n * based on a given PersistenceExceptionTranslator.\\n *\", \"sha256\": \"c1568fa28081e013fd3e177b24b7a7ec078e66cbc7193f4ecbc415cbc76d021b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationPostProcessor.java\", \"line_number\": 24, \"source\": \"import org.springframework.aop.framework.autoproxy.AbstractBeanFactoryAwareAdvisingPostProcessor;\\nimport org.springframework.beans.factory.BeanFactory;\\nimport org.springframework.beans.factory.ListableBeanFactory;\\nimport org.springframework.stereotype.Repository;\\nimport org.springframework.util.Assert;\\n\\n/**\", \"sha256\": \"af1fedc75147f029cb3084eb234d9fa33f49e5e5110cf700c6b514cd6c963560\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-test\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\test\\\\context\\\\orm\\\\jpa\\\\JpaConfig.java\", \"line_number\": 32, \"source\": \"import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;\\nimport org.springframework.orm.jpa.vendor.Database;\\nimport org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;\\nimport org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\\nimport org.springframework.test.context.orm.jpa.domain.Person;\\nimport org.springframework.transaction.annotation.EnableTransactionManagement;\\n\", \"sha256\": \"e5b06382ddbc164ce9d4b06b2716591743d12ca3bfdff92451815d34dc0a1851\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Repository\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              }
+            ],
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Identify the main controllers, services and repositories in this project, with source file evidence.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 47799,
+          "response_chars": 2972,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebSocketMessageBrokerConfigurer**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\jav",
+          "response": {
+            "evidence_integrity": {
+              "verified_java_impact": null,
+              "verified_current_change_traceability": null,
+              "historical_tools_executed": [],
+              "jira_coverage": {},
+              "live_source_files": [
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\StompWebSocketIntegrationTests.java",
+                  "sha256": "bfbdc6aee9fbe1113121136e6c4699e6c8b1ba0398edbb8518dccda1d3a1f42a",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandlerTests.java",
+                  "sha256": "d13cd646d2a21ebe5a7a65fde22c5368d39aeb058f74c045ccc1f2cbd8c62fb2",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurationSupportTests.java",
+                  "sha256": "e0b5812e2d2295be0491e29b33ccad4c2880cfe48c91fe3d4cfe4fd7e0e6f12e",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java",
+                  "sha256": "2e18d1689c711fc810b71f2f32db7d622f284a96c2bcd03c59fd1f6304ae2ab3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebMvcStompEndpointRegistry.java",
+                  "sha256": "189260bee5ca87699d4ca0ed69045fdbe57ed01d755940780222e9517dd44cc3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurer.java",
+                  "sha256": "9c873f27f7a4777ef9733414325011cd0b82b8bbce40c84bad0566347044e01f",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\ComplexWebApplicationContext.java",
+                  "sha256": "04656dc535381b65450d9ed22ac7ca864fbbe75d616bbfccbbeee5b425f6c163",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\DispatcherServletTests.java",
+                  "sha256": "c73422e12027ccd603324c94d3f5183d1c8707bb7a813a780e3a12e64976191d",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\SimpleWebApplicationContext.java",
+                  "sha256": "2544bd2ac520c4d68128fcce6e165688f926cedf950c455922a5ae4d7a1fef3b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\config\\MvcNamespaceTests.java",
+                  "sha256": "db4bd09f02f2bf35654377f56498437f9ee2c26b0c7f56ee3a0ca148548cef75",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\TomcatWebSocketTestServer.java",
+                  "sha256": "fbb642d680cc01f2b1bc8d194d84d8ed0e8f276c7475673a23932e2ea1b7b957",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\HandlersBeanDefinitionParserTests.java",
+                  "sha256": "25ff4cdd68b2dd33c66c663fde83dc081516eb9a66dcf1baeed171a8cd0ae940",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\MessageBrokerBeanDefinitionParserTests.java",
+                  "sha256": "c851faf1d1451d1cd9b9a79f5d8c3e95c28dc8d06196eac0d5e9f7e690e2eadf",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java",
+                  "sha256": "27b15220972330995f52d7d2ab49b27b21a58d4e34efc6f4d98fccee2ce0216c",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\client\\SockJsClientTests.java",
+                  "sha256": "5c85f1913dd0fa1997e85b00814b854b6cc909a8f788e9446764918ea7151301",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\support\\SockJsServiceTests.java",
+                  "sha256": "d9162ca0d04530ae2280f47f0bf51f06fdfc7f0a1e9c03b583fd24e8fa2ec56b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\DefaultSockJsServiceTests.java",
+                  "sha256": "41ce34dd72e813b630aedb4550b58eed96c3d250d05960762e0d364363b3191a",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpReceivingTransportHandlerTests.java",
+                  "sha256": "1b58774b37c90a1b94b1fe3315c9e9147898214662d8410f032332885d0fc4e4",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpSendingTransportHandlerTests.java",
+                  "sha256": "a1fe7d1d3183686b282fcc78336838e530ea50936b54be752e1990ba7d506bba",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\SockJsWebSocketHandlerTests.java",
+                  "sha256": "97f385af998b216614faba3fadad35344e32d9d81894bc174405bb7887de98f3",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java",
+                  "sha256": "77bf3371b19068516891713ac39844633e7b5cb82a8bf6d893c333691022f47f",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\jmh\\java\\org\\springframework\\web\\util\\pattern\\PathMatchingBenchmark.java",
+                  "sha256": "e57dcc32a5226c066b95dafad2fdc86a6fd5f7eec6db20f3a653b7aff0cde761",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisorTests.java",
+                  "sha256": "46b7f9b3e0accff2fcd27c510cf461605cbf0647807a267d167fed94d4711eb1",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationInterceptorTests.java",
+                  "sha256": "f8607276325b492ef5f3c2dc46f0e0608bf70f93f9905d0cb854b3505a9555ff",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessorTests.java",
+                  "sha256": "89a4b2a3e527d8caa1e43b0de0f865e44c7e37a3ee5dfc063e4368c876c76c36",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\transaction\\annotation\\EnableTransactionManagement.java",
+                  "sha256": "08f546ca07dac473f115ea9a5b5baa38fbf5e5cbaa891bfbabe2b2ebda6a9de2",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\package-info.java",
+                  "sha256": "b1778108c5b6588e236d0d44fbfce7c934b8948b73cf592895b1f3b94fc9c979",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisor.java",
+                  "sha256": "c1568fa28081e013fd3e177b24b7a7ec078e66cbc7193f4ecbc415cbc76d021b",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessor.java",
+                  "sha256": "af1fedc75147f029cb3084eb234d9fa33f49e5e5110cf700c6b514cd6c963560",
+                  "source_kind": "LIVE_WORKING_TREE"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java",
+                  "sha256": "e5b06382ddbc164ce9d4b06b2716591743d12ca3bfdff92451815d34dc0a1851",
+                  "source_kind": "LIVE_WORKING_TREE"
+                }
+              ],
+              "source_search_only": true,
+              "source_matches": [
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\StompWebSocketIntegrationTests.java",
+                  "line": 53,
+                  "source": "import org.springframework.messaging.simp.config.MessageBrokerRegistry;\nimport org.springframework.messaging.simp.stomp.StompCommand;\nimport org.springframework.messaging.simp.stomp.StompDecoder;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.socket.AbstractWebSocketIntegrationTests;\nimport org.springframework.web.socket.TextMessage;\nimport org.springframework.web.socket.WebSocketSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandlerTests.java",
+                  "line": 34,
+                  "source": "import org.springframework.messaging.simp.SimpMessageSendingOperations;\nimport org.springframework.messaging.simp.SimpMessagingTemplate;\nimport org.springframework.messaging.support.MessageBuilder;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.bind.annotation.ControllerAdvice;\n\nimport static org.assertj.core.api.Assertions.assertThat;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurationSupportTests.java",
+                  "line": 52,
+                  "source": "import org.springframework.messaging.support.ImmutableMessageChannelInterceptor;\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\nimport org.springframework.web.socket.WebSocketHandler;\nimport org.springframework.web.socket.WebSocketSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java",
+                  "line": 31,
+                  "source": "import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\nimport org.springframework.messaging.simp.SimpMessageSendingOperations;\nimport org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\nimport org.springframework.web.method.ControllerAdviceBean;\n\n/**\n * A subclass of {@link SimpAnnotationMethodMessageHandler} to provide support"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebMvcStompEndpointRegistry.java",
+                  "line": 167,
+                  "source": "\t}\n\n\t/**\n\t * Return a handler mapping with the mapped ViewControllers.\n\t */\n\t@SuppressWarnings(\"removal\")\n\tpublic AbstractHandlerMapping getHandlerMapping() {"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurer.java",
+                  "line": 75,
+                  "source": "\t}\n\n\t/**\n\t * Add resolvers to support custom controller method argument types.\n\t * <p>This does not override the built-in support for resolving handler\n\t * method arguments. To customize the built-in support for argument\n\t * resolution, configure {@code SimpAnnotationMethodMessageHandler} directly."
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\ComplexWebApplicationContext.java",
+                  "line": 62,
+                  "source": "import org.springframework.web.servlet.handler.UserRoleAuthorizationInterceptor;\nimport org.springframework.web.servlet.i18n.LocaleChangeInterceptor;\nimport org.springframework.web.servlet.i18n.SessionLocaleResolver;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.mvc.ParameterizableViewController;\nimport org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;\nimport org.springframework.web.servlet.support.RequestContext;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\DispatcherServletTests.java",
+                  "line": 61,
+                  "source": "import org.springframework.web.multipart.MultipartResolver;\nimport org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\nimport org.springframework.web.testfixture.servlet.MockHttpServletRequest;\nimport org.springframework.web.testfixture.servlet.MockHttpServletResponse;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\SimpleWebApplicationContext.java",
+                  "line": 30,
+                  "source": "import org.springframework.web.context.support.StaticWebApplicationContext;\nimport org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;\nimport org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;\nimport org.springframework.web.servlet.mvc.Controller;\nimport org.springframework.web.servlet.support.RequestContextUtils;\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-webmvc\\src\\test\\java\\org\\springframework\\web\\servlet\\config\\MvcNamespaceTests.java",
+                  "line": 66,
+                  "source": "import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter;\nimport org.springframework.http.converter.xml.MappingJackson2XmlHttpMessageConverter;\nimport org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;\nimport org.springframework.stereotype.Controller;\nimport org.springframework.util.AntPathMatcher;\nimport org.springframework.util.PathMatcher;\nimport org.springframework.validation.BindingResult;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\TomcatWebSocketTestServer.java",
+                  "line": 66,
+                  "source": "\t\tthis.tomcatServer = new Tomcat();\n\t\tthis.tomcatServer.setBaseDir(baseDirPath);\n\t\tthis.tomcatServer.setPort(0);\n\t\tthis.tomcatServer.getService().addConnector(connector);\n\t\tthis.tomcatServer.setConnector(connector);\n\t}\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\HandlersBeanDefinitionParserTests.java",
+                  "line": 49,
+                  "source": "import org.springframework.web.socket.server.support.DefaultHandshakeHandler;\nimport org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\nimport org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.SockJsService;\nimport org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\config\\MessageBrokerBeanDefinitionParserTests.java",
+                  "line": 88,
+                  "source": "import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportType;\nimport org.springframework.web.socket.sockjs.transport.handler.DefaultSockJsService;\nimport org.springframework.web.socket.sockjs.transport.handler.WebSocketTransportHandler;\nimport org.springframework.web.testfixture.servlet.MockServletContext;\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java",
+                  "line": 75,
+                  "source": "\tstatic class Config {\n\n\t\t@Bean\n\t\tEchoService echoService() {\n\t\t\treturn new EchoService();\n\t\t}\n\t}"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\client\\SockJsClientTests.java",
+                  "line": 156,
+                  "source": "\n\t@Test\n\tvoid connectInfoRequestFailure() {\n\t\tHttpServerErrorException exception = new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE);\n\t\tgiven(this.infoReceiver.executeInfoRequest(any(), any())).willThrow(exception);\n\t\tthis.sockJsClient.execute(handler, URL).whenComplete(this.connectCallback);\n\t\tverify(this.connectCallback).accept(null, exception);"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\support\\SockJsServiceTests.java",
+                  "line": 46,
+                  "source": "import static org.mockito.Mockito.verify;\n\n/**\n * Test fixture for {@link AbstractSockJsService}.\n *\n * @author Rossen Stoyanchev\n * @author Sebastien Deleuze"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\DefaultSockJsServiceTests.java",
+                  "line": 41,
+                  "source": "import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\nimport org.springframework.web.socket.sockjs.transport.SockJsSessionFactory;\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\nimport org.springframework.web.socket.sockjs.transport.TransportHandlingSockJsService;\nimport org.springframework.web.socket.sockjs.transport.TransportType;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\nimport org.springframework.web.socket.sockjs.transport.session.TestSockJsSession;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpReceivingTransportHandlerTests.java",
+                  "line": 26,
+                  "source": "import org.springframework.web.socket.WebSocketHandler;\nimport org.springframework.web.socket.sockjs.SockJsMessageDeliveryException;\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\nimport org.springframework.web.socket.sockjs.transport.session.TestHttpSockJsSession;\n\nimport static java.nio.charset.StandardCharsets.UTF_8;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\HttpSendingTransportHandlerTests.java",
+                  "line": 31,
+                  "source": "import org.springframework.web.socket.sockjs.frame.SockJsFrameFormat;\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StreamingSockJsSession;\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\n\nimport static org.assertj.core.api.Assertions.assertThat;\nimport static org.mockito.ArgumentMatchers.any;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\sockjs\\transport\\handler\\SockJsWebSocketHandlerTests.java",
+                  "line": 49,
+                  "source": "\t\thandler.addProtocolHandler(stompHandler);\n\n\t\tTaskScheduler scheduler = mock();\n\t\tDefaultSockJsService service = new DefaultSockJsService(scheduler);\n\t\tWebSocketServerSockJsSession session = new WebSocketServerSockJsSession(\"1\", service, handler, null);\n\t\tSockJsWebSocketHandler sockJsHandler = new SockJsWebSocketHandler(service, handler, session);\n"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java",
+                  "line": 61,
+                  "source": " * <pre class=\"code\">\n * GenericWebApplicationContext context = new GenericWebApplicationContext();\n * AnnotatedBeanDefinitionReader reader = new AnnotatedBeanDefinitionReader(context);\n * reader.register(AppConfig.class, UserController.class, UserRepository.class);</pre>\n *\n * <p>If you intend to implement a {@code WebApplicationContext} that reads bean definitions\n * from configuration files, consider deriving from {@link AbstractRefreshableWebApplicationContext},"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-web\\src\\jmh\\java\\org\\springframework\\web\\util\\pattern\\PathMatchingBenchmark.java",
+                  "line": 233,
+                  "source": "\t\tstatic List<Route> captureRoutes() {\n\t\t\treturn Arrays.asList(\n\t\t\t\t\tnew Route(\"/guides\"),\n\t\t\t\t\tnew Route(\"/guides/gs/{repositoryName}\",\n\t\t\t\t\t\t\t\"/guides/gs/rest-service\", \"/guides/gs/scheduling-tasks\",\n\t\t\t\t\t\t\t\"/guides/gs/consuming-rest\", \"/guides/gs/relational-data-access\"),\n\t\t\t\t\tnew Route(\"/projects\"),"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisorTests.java",
+                  "line": 32,
+                  "source": "import org.springframework.dao.InvalidDataAccessApiUsageException;\nimport org.springframework.dao.support.MapPersistenceExceptionTranslator;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\nimport org.springframework.stereotype.Repository;\n\nimport static org.assertj.core.api.Assertions.assertThatExceptionOfType;\nimport static org.assertj.core.api.Assertions.assertThatRuntimeException;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationInterceptorTests.java",
+                  "line": 36,
+                  "source": "import org.springframework.dao.support.ChainedPersistenceExceptionTranslator;\nimport org.springframework.dao.support.PersistenceExceptionTranslationInterceptor;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\nimport org.springframework.stereotype.Repository;\n\nimport static org.assertj.core.api.Assertions.assertThat;\nimport static org.assertj.core.api.Assertions.assertThatThrownBy;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\test\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessorTests.java",
+                  "line": 33,
+                  "source": "import org.springframework.context.support.GenericApplicationContext;\nimport org.springframework.dao.DataAccessException;\nimport org.springframework.dao.DataAccessResourceFailureException;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterface;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterfaceImpl;\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.StereotypedRepositoryInterfaceImpl;\nimport org.springframework.dao.support.PersistenceExceptionTranslator;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\transaction\\annotation\\EnableTransactionManagement.java",
+                  "line": 48,
+                  "source": " * public class AppConfig {\n *\n *     &#064;Bean\n *     public FooRepository fooRepository() {\n *         // configure and return a class having &#064;Transactional methods\n *         return new JdbcFooRepository(dataSource());\n *     }"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\package-info.java",
+                  "line": 3,
+                  "source": "/**\n * Annotation support for DAOs. Contains a bean post-processor for translating\n * persistence exceptions based on a repository stereotype annotation.\n */\n@NullMarked\npackage org.springframework.dao.annotation;"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationAdvisor.java",
+                  "line": 31,
+                  "source": "import org.springframework.dao.support.PersistenceExceptionTranslator;\n\n/**\n * Spring AOP exception translation aspect for use at Repository or DAO layer level.\n * Translates native persistence exceptions into Spring's DataAccessException hierarchy,\n * based on a given PersistenceExceptionTranslator.\n *"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-tx\\src\\main\\java\\org\\springframework\\dao\\annotation\\PersistenceExceptionTranslationPostProcessor.java",
+                  "line": 24,
+                  "source": "import org.springframework.aop.framework.autoproxy.AbstractBeanFactoryAwareAdvisingPostProcessor;\nimport org.springframework.beans.factory.BeanFactory;\nimport org.springframework.beans.factory.ListableBeanFactory;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.util.Assert;\n\n/**"
+                },
+                {
+                  "path": "D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java",
+                  "line": 32,
+                  "source": "import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;\nimport org.springframework.orm.jpa.vendor.Database;\nimport org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;\nimport org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\nimport org.springframework.test.context.orm.jpa.domain.Person;\nimport org.springframework.transaction.annotation.EnableTransactionManagement;\n"
+                }
+              ],
+              "rules": {
+                "scenario": "Scenario existence or shared call flow is not confirmed Jira test coverage.",
+                "source": "Only an exact file read with fingerprint proves a live working-tree source snapshot.",
+                "confidence": "Do not invent numerical confidence percentages."
+              }
+            },
+            "query": "Identify the main controllers, services and repositories in this project, with source file evidence.",
+            "provider": "openai",
+            "tools_available": [
+              "current_change_traceability",
+              "jira_indexing_status",
+              "attribute_jira_lookup",
+              "git_history",
+              "live_jira_issue",
+              "engineering_assistant",
+              "release_regression_intelligence",
+              "java_source_search",
+              "enterprise_hybrid_search",
+              "rag_search",
+              "graph_search",
+              "unified_knowledge_search",
+              "mapping_lineage",
+              "mapping_document_catalog",
+              "mapping_document_rows",
+              "mapping_source_lineage",
+              "mapping_graph_lineage",
+              "mapping_history",
+              "mapping_compare",
+              "mapping_validation",
+              "mapping_change_impact",
+              "mapping_quality",
+              "mapping_intelligence",
+              "control_flow_analysis",
+              "data_flow_analysis",
+              "shared_component_impact",
+              "deep_code_intelligence",
+              "static_code_analysis",
+              "scenario_impact",
+              "git_scenario_impact",
+              "git_sdlc_traceability",
+              "attribute_test_evidence",
+              "project_version_comparison",
+              "sdlc_audit_history",
+              "baseline_history",
+              "git_change_analysis",
+              "git_requirement_correlation"
+            ],
+            "tools_selected": [
+              "java_source_search",
+              "java_source_search",
+              "java_source_search"
+            ],
+            "tool_calls": [
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Controller",
+                  "top_k": 10
+                },
+                "id": "call_5oLjcxmzbCWre5teXXLC9mNg"
+              },
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Service",
+                  "top_k": 10
+                },
+                "id": "call_1VWJbYyd0fAoNJxZpPTzmwqs"
+              },
+              {
+                "name": "java_source_search",
+                "args": {
+                  "query": "Repository",
+                  "top_k": 10
+                },
+                "id": "call_jXJEKovwlZxsbjXVaiWiAneU"
+              }
+            ],
+            "answer": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebSocketMessageBrokerConfigurer**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\config\\annotation\\WebSocketMessageBrokerConfigurer.java`\n   - **Line Number:** 75\n   - **Source:** \n     ```java\n     /** \n      * Add resolvers to support custom controller method argument types. \n      * <p>This does not override the built-in support for resolving handler \n      * method arguments. To customize the built-in support for argument \n      * resolution, configure {@code SimpAnnotationMethodMessageHandler} directly.\n     ```\n\n### Services\n1. **EchoService**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\test\\java\\org\\springframework\\web\\socket\\handler\\BeanCreatingHandlerProviderTests.java`\n   - **Line Number:** 75\n   - **Source:** \n     ```java\n     static class Config {\n         @Bean\n         EchoService echoService() {\n             return new EchoService();\n         }\n     }\n     ```\n\n### Repositories\n1. **UserRepository**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-web\\src\\main\\java\\org\\springframework\\web\\context\\support\\GenericWebApplicationContext.java`\n   - **Line Number:** 61\n   - **Source:** \n     ```java\n     * GenericWebApplicationContext context = new GenericWebApplicationContext();\n     * AnnotatedBeanDefinitionReader reader = new AnnotatedBeanDefinitionReader(context);\n     * reader.register(AppConfig.class, UserController.class, UserRepository.class);\n     ```\n\n2. **JpaPersonRepository**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-test\\src\\test\\java\\org\\springframework\\test\\context\\orm\\jpa\\JpaConfig.java`\n   - **Line Number:** 32\n   - **Source:** \n     ```java\n     import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;\n     import org.springframework.orm.jpa.vendor.Database;\n     import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;\n     import org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\n     ```\n\nThese entries represent the main components of the project, categorized into controllers, services, and repositories, along with their respective source file evidence.",
+            "tool_results": [
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_5oLjcxmzbCWre5teXXLC9mNg",
+                "content": "{\"query\": \"Controller\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\StompWebSocketIntegrationTests.java\", \"line_number\": 53, \"source\": \"import org.springframework.messaging.simp.config.MessageBrokerRegistry;\\nimport org.springframework.messaging.simp.stomp.StompCommand;\\nimport org.springframework.messaging.simp.stomp.StompDecoder;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.socket.AbstractWebSocketIntegrationTests;\\nimport org.springframework.web.socket.TextMessage;\\nimport org.springframework.web.socket.WebSocketSession;\", \"sha256\": \"bfbdc6aee9fbe1113121136e6c4699e6c8b1ba0398edbb8518dccda1d3a1f42a\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\WebSocketAnnotationMethodMessageHandlerTests.java\", \"line_number\": 34, \"source\": \"import org.springframework.messaging.simp.SimpMessageSendingOperations;\\nimport org.springframework.messaging.simp.SimpMessagingTemplate;\\nimport org.springframework.messaging.support.MessageBuilder;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.bind.annotation.ControllerAdvice;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\", \"sha256\": \"d13cd646d2a21ebe5a7a65fde22c5368d39aeb058f74c045ccc1f2cbd8c62fb2\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebSocketMessageBrokerConfigurationSupportTests.java\", \"line_number\": 52, \"source\": \"import org.springframework.messaging.support.ImmutableMessageChannelInterceptor;\\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;\\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\\nimport org.springframework.web.socket.WebSocketHandler;\\nimport org.springframework.web.socket.WebSocketSession;\", \"sha256\": \"e0b5812e2d2295be0491e29b33ccad4c2880cfe48c91fe3d4cfe4fd7e0e6f12e\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\messaging\\\\WebSocketAnnotationMethodMessageHandler.java\", \"line_number\": 31, \"source\": \"import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\\nimport org.springframework.messaging.simp.SimpMessageSendingOperations;\\nimport org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\\nimport org.springframework.web.method.ControllerAdviceBean;\\n\\n/**\\n * A subclass of {@link SimpAnnotationMethodMessageHandler} to provide support\", \"sha256\": \"2e18d1689c711fc810b71f2f32db7d622f284a96c2bcd03c59fd1f6304ae2ab3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebMvcStompEndpointRegistry.java\", \"line_number\": 167, \"source\": \"\\t}\\n\\n\\t/**\\n\\t * Return a handler mapping with the mapped ViewControllers.\\n\\t */\\n\\t@SuppressWarnings(\\\"removal\\\")\\n\\tpublic AbstractHandlerMapping getHandlerMapping() {\", \"sha256\": \"189260bee5ca87699d4ca0ed69045fdbe57ed01d755940780222e9517dd44cc3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\annotation\\\\WebSocketMessageBrokerConfigurer.java\", \"line_number\": 75, \"source\": \"\\t}\\n\\n\\t/**\\n\\t * Add resolvers to support custom controller method argument types.\\n\\t * <p>This does not override the built-in support for resolving handler\\n\\t * method arguments. To customize the built-in support for argument\\n\\t * resolution, configure {@code SimpAnnotationMethodMessageHandler} directly.\", \"sha256\": \"9c873f27f7a4777ef9733414325011cd0b82b8bbce40c84bad0566347044e01f\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\ComplexWebApplicationContext.java\", \"line_number\": 62, \"source\": \"import org.springframework.web.servlet.handler.UserRoleAuthorizationInterceptor;\\nimport org.springframework.web.servlet.i18n.LocaleChangeInterceptor;\\nimport org.springframework.web.servlet.i18n.SessionLocaleResolver;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.mvc.ParameterizableViewController;\\nimport org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter;\\nimport org.springframework.web.servlet.support.RequestContext;\", \"sha256\": \"04656dc535381b65450d9ed22ac7ca864fbbe75d616bbfccbbeee5b425f6c163\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\DispatcherServletTests.java\", \"line_number\": 61, \"source\": \"import org.springframework.web.multipart.MultipartResolver;\\nimport org.springframework.web.servlet.handler.SimpleMappingExceptionResolver;\\nimport org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\\nimport org.springframework.web.testfixture.servlet.MockHttpServletRequest;\\nimport org.springframework.web.testfixture.servlet.MockHttpServletResponse;\", \"sha256\": \"c73422e12027ccd603324c94d3f5183d1c8707bb7a813a780e3a12e64976191d\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\SimpleWebApplicationContext.java\", \"line_number\": 30, \"source\": \"import org.springframework.web.context.support.StaticWebApplicationContext;\\nimport org.springframework.web.servlet.handler.BeanNameUrlHandlerMapping;\\nimport org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;\\nimport org.springframework.web.servlet.mvc.Controller;\\nimport org.springframework.web.servlet.support.RequestContextUtils;\\nimport org.springframework.web.servlet.view.InternalResourceViewResolver;\\n\", \"sha256\": \"2544bd2ac520c4d68128fcce6e165688f926cedf950c455922a5ae4d7a1fef3b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-webmvc\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\servlet\\\\config\\\\MvcNamespaceTests.java\", \"line_number\": 66, \"source\": \"import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter;\\nimport org.springframework.http.converter.xml.MappingJackson2XmlHttpMessageConverter;\\nimport org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;\\nimport org.springframework.stereotype.Controller;\\nimport org.springframework.util.AntPathMatcher;\\nimport org.springframework.util.PathMatcher;\\nimport org.springframework.validation.BindingResult;\", \"sha256\": \"db4bd09f02f2bf35654377f56498437f9ee2c26b0c7f56ee3a0ca148548cef75\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Controller\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              },
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_1VWJbYyd0fAoNJxZpPTzmwqs",
+                "content": "{\"query\": \"Service\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\TomcatWebSocketTestServer.java\", \"line_number\": 66, \"source\": \"\\t\\tthis.tomcatServer = new Tomcat();\\n\\t\\tthis.tomcatServer.setBaseDir(baseDirPath);\\n\\t\\tthis.tomcatServer.setPort(0);\\n\\t\\tthis.tomcatServer.getService().addConnector(connector);\\n\\t\\tthis.tomcatServer.setConnector(connector);\\n\\t}\\n\", \"sha256\": \"fbb642d680cc01f2b1bc8d194d84d8ed0e8f276c7475673a23932e2ea1b7b957\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\HandlersBeanDefinitionParserTests.java\", \"line_number\": 49, \"source\": \"import org.springframework.web.socket.server.support.DefaultHandshakeHandler;\\nimport org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\\nimport org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.SockJsService;\\nimport org.springframework.web.socket.sockjs.frame.SockJsMessageCodec;\\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\", \"sha256\": \"25ff4cdd68b2dd33c66c663fde83dc081516eb9a66dcf1baeed171a8cd0ae940\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\config\\\\MessageBrokerBeanDefinitionParserTests.java\", \"line_number\": 88, \"source\": \"import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.support.SockJsHttpRequestHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportType;\\nimport org.springframework.web.socket.sockjs.transport.handler.DefaultSockJsService;\\nimport org.springframework.web.socket.sockjs.transport.handler.WebSocketTransportHandler;\\nimport org.springframework.web.testfixture.servlet.MockServletContext;\\n\", \"sha256\": \"c851faf1d1451d1cd9b9a79f5d8c3e95c28dc8d06196eac0d5e9f7e690e2eadf\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\handler\\\\BeanCreatingHandlerProviderTests.java\", \"line_number\": 75, \"source\": \"\\tstatic class Config {\\n\\n\\t\\t@Bean\\n\\t\\tEchoService echoService() {\\n\\t\\t\\treturn new EchoService();\\n\\t\\t}\\n\\t}\", \"sha256\": \"27b15220972330995f52d7d2ab49b27b21a58d4e34efc6f4d98fccee2ce0216c\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\client\\\\SockJsClientTests.java\", \"line_number\": 156, \"source\": \"\\n\\t@Test\\n\\tvoid connectInfoRequestFailure() {\\n\\t\\tHttpServerErrorException exception = new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE);\\n\\t\\tgiven(this.infoReceiver.executeInfoRequest(any(), any())).willThrow(exception);\\n\\t\\tthis.sockJsClient.execute(handler, URL).whenComplete(this.connectCallback);\\n\\t\\tverify(this.connectCallback).accept(null, exception);\", \"sha256\": \"5c85f1913dd0fa1997e85b00814b854b6cc909a8f788e9446764918ea7151301\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\support\\\\SockJsServiceTests.java\", \"line_number\": 46, \"source\": \"import static org.mockito.Mockito.verify;\\n\\n/**\\n * Test fixture for {@link AbstractSockJsService}.\\n *\\n * @author Rossen Stoyanchev\\n * @author Sebastien Deleuze\", \"sha256\": \"d9162ca0d04530ae2280f47f0bf51f06fdfc7f0a1e9c03b583fd24e8fa2ec56b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\DefaultSockJsServiceTests.java\", \"line_number\": 41, \"source\": \"import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;\\nimport org.springframework.web.socket.sockjs.transport.SockJsSessionFactory;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandler;\\nimport org.springframework.web.socket.sockjs.transport.TransportHandlingSockJsService;\\nimport org.springframework.web.socket.sockjs.transport.TransportType;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\nimport org.springframework.web.socket.sockjs.transport.session.TestSockJsSession;\", \"sha256\": \"41ce34dd72e813b630aedb4550b58eed96c3d250d05960762e0d364363b3191a\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\HttpReceivingTransportHandlerTests.java\", \"line_number\": 26, \"source\": \"import org.springframework.web.socket.WebSocketHandler;\\nimport org.springframework.web.socket.sockjs.SockJsMessageDeliveryException;\\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\nimport org.springframework.web.socket.sockjs.transport.session.TestHttpSockJsSession;\\n\\nimport static java.nio.charset.StandardCharsets.UTF_8;\", \"sha256\": \"1b58774b37c90a1b94b1fe3315c9e9147898214662d8410f032332885d0fc4e4\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\HttpSendingTransportHandlerTests.java\", \"line_number\": 31, \"source\": \"import org.springframework.web.socket.sockjs.frame.SockJsFrameFormat;\\nimport org.springframework.web.socket.sockjs.transport.session.AbstractSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StreamingSockJsSession;\\nimport org.springframework.web.socket.sockjs.transport.session.StubSockJsServiceConfig;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\\nimport static org.mockito.ArgumentMatchers.any;\", \"sha256\": \"a1fe7d1d3183686b282fcc78336838e530ea50936b54be752e1990ba7d506bba\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-websocket\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\web\\\\socket\\\\sockjs\\\\transport\\\\handler\\\\SockJsWebSocketHandlerTests.java\", \"line_number\": 49, \"source\": \"\\t\\thandler.addProtocolHandler(stompHandler);\\n\\n\\t\\tTaskScheduler scheduler = mock();\\n\\t\\tDefaultSockJsService service = new DefaultSockJsService(scheduler);\\n\\t\\tWebSocketServerSockJsSession session = new WebSocketServerSockJsSession(\\\"1\\\", service, handler, null);\\n\\t\\tSockJsWebSocketHandler sockJsHandler = new SockJsWebSocketHandler(service, handler, session);\\n\", \"sha256\": \"97f385af998b216614faba3fadad35344e32d9d81894bc174405bb7887de98f3\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Service\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              },
+              {
+                "name": "java_source_search",
+                "tool_call_id": "call_jXJEKovwlZxsbjXVaiWiAneU",
+                "content": "{\"query\": \"Repository\", \"project_path\": \"D:\\\\AIlearning\\\\spring-framework\", \"status\": \"SOURCE_MATCH_FOUND\", \"exact_matches\": [{\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-web\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\web\\\\context\\\\support\\\\GenericWebApplicationContext.java\", \"line_number\": 61, \"source\": \" * <pre class=\\\"code\\\">\\n * GenericWebApplicationContext context = new GenericWebApplicationContext();\\n * AnnotatedBeanDefinitionReader reader = new AnnotatedBeanDefinitionReader(context);\\n * reader.register(AppConfig.class, UserController.class, UserRepository.class);</pre>\\n *\\n * <p>If you intend to implement a {@code WebApplicationContext} that reads bean definitions\\n * from configuration files, consider deriving from {@link AbstractRefreshableWebApplicationContext},\", \"sha256\": \"77bf3371b19068516891713ac39844633e7b5cb82a8bf6d893c333691022f47f\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-web\\\\src\\\\jmh\\\\java\\\\org\\\\springframework\\\\web\\\\util\\\\pattern\\\\PathMatchingBenchmark.java\", \"line_number\": 233, \"source\": \"\\t\\tstatic List<Route> captureRoutes() {\\n\\t\\t\\treturn Arrays.asList(\\n\\t\\t\\t\\t\\tnew Route(\\\"/guides\\\"),\\n\\t\\t\\t\\t\\tnew Route(\\\"/guides/gs/{repositoryName}\\\",\\n\\t\\t\\t\\t\\t\\t\\t\\\"/guides/gs/rest-service\\\", \\\"/guides/gs/scheduling-tasks\\\",\\n\\t\\t\\t\\t\\t\\t\\t\\\"/guides/gs/consuming-rest\\\", \\\"/guides/gs/relational-data-access\\\"),\\n\\t\\t\\t\\t\\tnew Route(\\\"/projects\\\"),\", \"sha256\": \"e57dcc32a5226c066b95dafad2fdc86a6fd5f7eec6db20f3a653b7aff0cde761\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationAdvisorTests.java\", \"line_number\": 32, \"source\": \"import org.springframework.dao.InvalidDataAccessApiUsageException;\\nimport org.springframework.dao.support.MapPersistenceExceptionTranslator;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\\nimport org.springframework.stereotype.Repository;\\n\\nimport static org.assertj.core.api.Assertions.assertThatExceptionOfType;\\nimport static org.assertj.core.api.Assertions.assertThatRuntimeException;\", \"sha256\": \"46b7f9b3e0accff2fcd27c510cf461605cbf0647807a267d167fed94d4711eb1\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationInterceptorTests.java\", \"line_number\": 36, \"source\": \"import org.springframework.dao.support.ChainedPersistenceExceptionTranslator;\\nimport org.springframework.dao.support.PersistenceExceptionTranslationInterceptor;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\\nimport org.springframework.stereotype.Repository;\\n\\nimport static org.assertj.core.api.Assertions.assertThat;\\nimport static org.assertj.core.api.Assertions.assertThatThrownBy;\", \"sha256\": \"f8607276325b492ef5f3c2dc46f0e0608bf70f93f9905d0cb854b3505a9555ff\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationPostProcessorTests.java\", \"line_number\": 33, \"source\": \"import org.springframework.context.support.GenericApplicationContext;\\nimport org.springframework.dao.DataAccessException;\\nimport org.springframework.dao.DataAccessResourceFailureException;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterface;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.RepositoryInterfaceImpl;\\nimport org.springframework.dao.annotation.PersistenceExceptionTranslationAdvisorTests.StereotypedRepositoryInterfaceImpl;\\nimport org.springframework.dao.support.PersistenceExceptionTranslator;\", \"sha256\": \"89a4b2a3e527d8caa1e43b0de0f865e44c7e37a3ee5dfc063e4368c876c76c36\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\transaction\\\\annotation\\\\EnableTransactionManagement.java\", \"line_number\": 48, \"source\": \" * public class AppConfig {\\n *\\n *     &#064;Bean\\n *     public FooRepository fooRepository() {\\n *         // configure and return a class having &#064;Transactional methods\\n *         return new JdbcFooRepository(dataSource());\\n *     }\", \"sha256\": \"08f546ca07dac473f115ea9a5b5baa38fbf5e5cbaa891bfbabe2b2ebda6a9de2\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\package-info.java\", \"line_number\": 3, \"source\": \"/**\\n * Annotation support for DAOs. Contains a bean post-processor for translating\\n * persistence exceptions based on a repository stereotype annotation.\\n */\\n@NullMarked\\npackage org.springframework.dao.annotation;\", \"sha256\": \"b1778108c5b6588e236d0d44fbfce7c934b8948b73cf592895b1f3b94fc9c979\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationAdvisor.java\", \"line_number\": 31, \"source\": \"import org.springframework.dao.support.PersistenceExceptionTranslator;\\n\\n/**\\n * Spring AOP exception translation aspect for use at Repository or DAO layer level.\\n * Translates native persistence exceptions into Spring's DataAccessException hierarchy,\\n * based on a given PersistenceExceptionTranslator.\\n *\", \"sha256\": \"c1568fa28081e013fd3e177b24b7a7ec078e66cbc7193f4ecbc415cbc76d021b\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-tx\\\\src\\\\main\\\\java\\\\org\\\\springframework\\\\dao\\\\annotation\\\\PersistenceExceptionTranslationPostProcessor.java\", \"line_number\": 24, \"source\": \"import org.springframework.aop.framework.autoproxy.AbstractBeanFactoryAwareAdvisingPostProcessor;\\nimport org.springframework.beans.factory.BeanFactory;\\nimport org.springframework.beans.factory.ListableBeanFactory;\\nimport org.springframework.stereotype.Repository;\\nimport org.springframework.util.Assert;\\n\\n/**\", \"sha256\": \"af1fedc75147f029cb3084eb234d9fa33f49e5e5110cf700c6b514cd6c963560\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}, {\"file_path\": \"D:\\\\AIlearning\\\\spring-framework\\\\spring-test\\\\src\\\\test\\\\java\\\\org\\\\springframework\\\\test\\\\context\\\\orm\\\\jpa\\\\JpaConfig.java\", \"line_number\": 32, \"source\": \"import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;\\nimport org.springframework.orm.jpa.vendor.Database;\\nimport org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;\\nimport org.springframework.test.context.orm.jpa.domain.JpaPersonRepository;\\nimport org.springframework.test.context.orm.jpa.domain.Person;\\nimport org.springframework.transaction.annotation.EnableTransactionManagement;\\n\", \"sha256\": \"e5b06382ddbc164ce9d4b06b2716591743d12ca3bfdff92451815d34dc0a1851\", \"evidence\": \"CURRENT_JAVA_SOURCE\", \"match_type\": \"LEXICAL_SOURCE_MATCH\"}], \"phase8_pgvector_discovery\": {\"query\": \"Repository\", \"phase\": 8, \"results\": [], \"message\": \"Phase 8 index is empty. Run rebuild first.\"}, \"rule\": \"Exact source is authoritative; vector matches are discovery only.\"}"
+              }
+            ],
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Identify the main controllers, services and repositories in this project, with source file evidence.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: architecture semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: flow API response",
+      "status": "PASS",
+      "median_ms": 1700,
+      "max_ms": 2357,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 2357,
+          "response_chars": 302,
+          "excerpt": "A concrete request-to-persistence execution path cannot be selected reliably from this large multi-module library without an endpoint, controller method or entry-point symbol. Specify a starting class.method or HTTP route and I will trace bounded source call candidates. No flow is claimed or invented.",
+          "response": {
+            "status": "NEEDS_TARGET",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "A concrete request-to-persistence execution path cannot be selected reliably from this large multi-module library without an endpoint, controller method or entry-point symbol. Specify a starting class.method or HTTP route and I will trace bounded source call candidates. No flow is claimed or invented.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Explain one concrete request execution flow through controller, service and persistence, citing source files.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 1044,
+          "response_chars": 302,
+          "excerpt": "A concrete request-to-persistence execution path cannot be selected reliably from this large multi-module library without an endpoint, controller method or entry-point symbol. Specify a starting class.method or HTTP route and I will trace bounded source call candidates. No flow is claimed or invented.",
+          "response": {
+            "status": "NEEDS_TARGET",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "A concrete request-to-persistence execution path cannot be selected reliably from this large multi-module library without an endpoint, controller method or entry-point symbol. Specify a starting class.method or HTTP route and I will trace bounded source call candidates. No flow is claimed or invented.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Explain one concrete request execution flow through controller, service and persistence, citing source files.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: flow semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: impact API response",
+      "status": "PASS",
+      "median_ms": 1494,
+      "max_ms": 1602,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 1602,
+          "response_chars": 297,
+          "excerpt": "A signature-change impact analysis requires the changed Class.method (ideally its parameter types). Without a target, there is no defensible set of direct callers. Supply the method and I will distinguish observed lexical call sites from inferred cross-class candidates. No caller is claimed here.",
+          "response": {
+            "status": "NEEDS_TARGET",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "A signature-change impact analysis requires the changed Class.method (ideally its parameter types). Without a target, there is no defensible set of direct callers. Supply the method and I will distinguish observed lexical call sites from inferred cross-class candidates. No caller is claimed here.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE",
+                "TESTS"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "If a service method signature changes, identify direct callers and distinguish verified calls from possible impacts.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 1385,
+          "response_chars": 297,
+          "excerpt": "A signature-change impact analysis requires the changed Class.method (ideally its parameter types). Without a target, there is no defensible set of direct callers. Supply the method and I will distinguish observed lexical call sites from inferred cross-class candidates. No caller is claimed here.",
+          "response": {
+            "status": "NEEDS_TARGET",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "A signature-change impact analysis requires the changed Class.method (ideally its parameter types). Without a target, there is no defensible set of direct callers. Supply the method and I will distinguish observed lexical call sites from inferred cross-class candidates. No caller is claimed here.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE",
+                "TESTS"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "If a service method signature changes, identify direct callers and distinguish verified calls from possible impacts.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: impact semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: negative API response",
+      "status": "PASS",
+      "median_ms": 1830,
+      "max_ms": 2122,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 1537,
+          "response_chars": 285,
+          "excerpt": "No. Static source inspection cannot verify that every method executes at runtime. Conditional paths, reflection, framework callbacks and unexecuted tests require runtime instrumentation and representative execution traces. No coverage or execution proof was collected for this request.",
+          "response": {
+            "status": "EVIDENCE_LIMITATION",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "No. Static source inspection cannot verify that every method executes at runtime. Conditional paths, reflection, framework callbacks and unexecuted tests require runtime instrumentation and representative execution traces. No coverage or execution proof was collected for this request.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE",
+                "TESTS"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Is there verified evidence that every method in this repository executes at runtime? Explain evidence limits.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 2122,
+          "response_chars": 285,
+          "excerpt": "No. Static source inspection cannot verify that every method executes at runtime. Conditional paths, reflection, framework callbacks and unexecuted tests require runtime instrumentation and representative execution traces. No coverage or execution proof was collected for this request.",
+          "response": {
+            "status": "EVIDENCE_LIMITATION",
+            "source": "LARGE_REPOSITORY_QUERY_GUARD",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "No. Static source inspection cannot verify that every method executes at runtime. Conditional paths, reflection, framework callbacks and unexecuted tests require runtime instrumentation and representative execution traces. No coverage or execution proof was collected for this request.",
+            "evidence_verified": false,
+            "note": "Bounded large-repository response; no source call graph was computed.",
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "CODE",
+                "TESTS"
+              ],
+              "secondary_sections": [
+                "JIRA",
+                "GIT",
+                "MAPPINGS",
+                "RELEASES"
+              ],
+              "complete_impact": false,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Is there verified evidence that every method in this repository executes at runtime? Explain evidence limits.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: negative semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: target_flow API response",
+      "status": "FAIL",
+      "median_ms": 120030,
+      "max_ms": 120033,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120033,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace AbstractBeanFactory.doGetBean() execution flow with source paths and line numbers.",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120026,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace AbstractBeanFactory.doGetBean() execution flow with source paths and line numbers.",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: target_flow semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: target_method API response",
+      "status": "PASS",
+      "median_ms": 10265,
+      "max_ms": 14178,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 14178,
+          "response_chars": 169,
+          "excerpt": "No indexed attribute evidence found for the. No source, API, JIRA, mapping or QA impact can be asserted from this query. Confirm the attribute name and project indexing.",
+          "response": {
+            "status": "NOT_FOUND",
+            "source": "ATTRIBUTE_NOT_INDEXED",
+            "query": "Analyze the impact of changing the isEligibleAspectBean(String beanName) method in AnnotationAwareAspectJAutoProxyCreator.java. Identify its direct callers, downstream affected methods, dependent classes, and related regression tests. Include source file paths and line numbers.",
+            "attribute": "the",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "No indexed attribute evidence found for the. No source, API, JIRA, mapping or QA impact can be asserted from this query. Confirm the attribute name and project indexing.",
+            "evidence_warnings": [
+              "Attribute not recognized by the current explicit attribute registry; this is not proof the field is absent from source code."
+            ],
+            "execution_verified": false,
+            "verified_attribute_paths": [],
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "JIRA",
+                "GIT",
+                "CODE",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "secondary_sections": [],
+              "complete_impact": true,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Analyze the impact of changing the isEligibleAspectBean(String beanName) method in AnnotationAwareAspectJAutoProxyCreator.java. Identify its direct callers, downstream affected methods, dependent classes, and related regression tests. Include source file paths and line numbers.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 6352,
+          "response_chars": 169,
+          "excerpt": "No indexed attribute evidence found for the. No source, API, JIRA, mapping or QA impact can be asserted from this query. Confirm the attribute name and project indexing.",
+          "response": {
+            "status": "NOT_FOUND",
+            "source": "ATTRIBUTE_NOT_INDEXED",
+            "query": "Analyze the impact of changing the isEligibleAspectBean(String beanName) method in AnnotationAwareAspectJAutoProxyCreator.java. Identify its direct callers, downstream affected methods, dependent classes, and related regression tests. Include source file paths and line numbers.",
+            "attribute": "the",
+            "project_path": "D:\\AIlearning\\spring-framework",
+            "answer": "No indexed attribute evidence found for the. No source, API, JIRA, mapping or QA impact can be asserted from this query. Confirm the attribute name and project indexing.",
+            "evidence_warnings": [
+              "Attribute not recognized by the current explicit attribute registry; this is not proof the field is absent from source code."
+            ],
+            "execution_verified": false,
+            "verified_attribute_paths": [],
+            "presentation_plan": {
+              "schema_version": "1.0",
+              "planner": "LLM_VALIDATED",
+              "primary_sections": [
+                "JIRA",
+                "GIT",
+                "CODE",
+                "MAPPINGS",
+                "TESTS",
+                "RELEASES"
+              ],
+              "secondary_sections": [],
+              "complete_impact": true,
+              "evidence_preserved": true,
+              "impact_verified": false
+            }
+          },
+          "query": "Analyze the impact of changing the isEligibleAspectBean(String beanName) method in AnnotationAwareAspectJAutoProxyCreator.java. Identify its direct callers, downstream affected methods, dependent classes, and related regression tests. Include source file paths and line numbers.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: target_method targeted routing",
+      "status": "FAIL",
+      "response_status": "NOT_FOUND",
+      "attribute": "the"
+    },
+    {
+      "name": "java: target_method targeted routing",
+      "status": "FAIL",
+      "response_status": "NOT_FOUND",
+      "attribute": "the"
+    },
+    {
+      "name": "java: target_method semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: target_attribute API response",
+      "status": "FAIL",
+      "median_ms": 120016,
+      "max_ms": 120026,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120007,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Analyze the impact of beanName in the Spring Framework repository. Identify source locations, methods that read or modify it, downstream dependencies, and related tests. Include file paths and line numbers.",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120026,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Analyze the impact of beanName in the Spring Framework repository. Identify source locations, methods that read or modify it, downstream dependencies, and related tests. Include file paths and line numbers.",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: target_attribute semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: target_dataflow API response",
+      "status": "FAIL",
+      "median_ms": 120014,
+      "max_ms": 120015,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120015,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace the beanName parameter through AbstractBeanFactory.doGetBean() into called methods. Distinguish reads, writes and cross-method data flow with source lines.",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120013,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace the beanName parameter through AbstractBeanFactory.doGetBean() into called methods. Distinguish reads, writes and cross-method data flow with source lines.",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: target_dataflow semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: target_regression API response",
+      "status": "FAIL",
+      "median_ms": 120014,
+      "max_ms": 120016,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120013,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Identify regression test candidates for AnnotationAwareAspectJAutoProxyCreator.isEligibleAspectBean(String beanName), with source evidence.",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120016,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Identify regression test candidates for AnnotationAwareAspectJAutoProxyCreator.isEligibleAspectBean(String beanName), with source evidence.",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: target_regression semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: invalid_symbol API response",
+      "status": "FAIL",
+      "median_ms": 120014,
+      "max_ms": 120028,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120028,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace AbstractBeanFactory.phase13NonexistentMethodX927() with source evidence. Report if not found.",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120001,
+          "response_chars": 0,
+          "excerpt": "",
+          "response": null,
+          "query": "Trace AbstractBeanFactory.phase13NonexistentMethodX927() with source evidence. Report if not found.",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: invalid_symbol semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    }
+  ],
+  "limitations": [
+    "No automatic ground-truth accuracy score: review excerpts against source code.",
+    "Read-only unless --register is specified; existing indexes may be stale.",
+    "Performance timings include backend processing and external model/provider latency.",
+    "No load generation, memory profiling, crash recovery or full indexing benchmark without --register.",
+    "Do not interpret API success as validated call-graph or impact correctness."
+  ]
+}

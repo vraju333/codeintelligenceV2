@@ -63,7 +63,7 @@ def extract_attribute(query: str) -> str:
         return member.group(1)
     # Plain Java identifiers (e.g. email) in mapping requests must remain searchable.
     # Restrict extraction to an explicit mapping-document request, not arbitrary prose.
-    plain = re.search(r"\bmapping\s+documents?\s+for\s+([A-Za-z_][A-Za-z0-9_]*)\b", q, re.I)
+    plain = re.search(r"\bmappings?\s+(?:documents?\s+)?(?:for|related\s+to|about)\s+([A-Za-z_][A-Za-z0-9_]*)\b", q, re.I)
     if plain:
         return plain.group(1)
     # A simple one-token query may be a valid snake_case field.

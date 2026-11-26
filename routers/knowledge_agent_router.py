@@ -1037,6 +1037,28 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
         result = connector_inventory(db, payload.query, payload.project_path)
     else:
         result = foreign_jira_guard(db, payload.query, payload.project_path)
+    if result is None:
+        from services.agent.attribute_evidence_lookup import answer as attribute_evidence
+        result = attribute_evidence(db, payload.query, payload.project_path)
+    if result is None:
+        from services.agent.repository_source_analysis import answer as repository_source
+        from config import settings
+        result = repository_source(payload.query, payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None))
+    # Phase 13: source-backed large-Java attribute lookup before costly agent/RAG scans.
+    # Only intercept explicit attribute-impact wording on large repositories.
+    if result is None:
+        from services.agent.large_repo_attribute_impact import answer as large_attribute_impact
+        from config import settings
+        active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
+        result = large_attribute_impact(payload.query, active_project)
+    # Phase 13: bound broad, underspecified questions on very large source trees.
+    # This is not a synthetic call graph: it asks for a concrete starting symbol
+    # instead of triggering a multi-minute repo-wide analysis/agent loop.
+    if result is None:
+        from services.agent.large_repository_query_guard import answer as large_repo_guard
+        from config import settings
+        active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
+        result = large_repo_guard(payload.query, active_project)
     # Narrow semantic-answer routes precede broad mapping inventories and call graph expansion.
     if result is None:
         from services.agent.semantic_response_fix import answer as semantic_response_answer
@@ -1082,7 +1104,12 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
     if not isinstance(result, dict):
         return result
     # Presentation only: never change the underlying evidence or imply verified links.
-    result["presentation_plan"] = plan_presentation(payload.query, result)
+    if result.get("source") == "ATTRIBUTE_EVIDENCE_LOOKUP":
+        return result
+    if result.get("source") in {"PHASE13_BOUNDED_SOURCE", "LARGE_REPOSITORY_QUERY_GUARD", "LARGE_REPOSITORY_ATTRIBUTE_SOURCE"}:
+        result["presentation_plan"] = {"schema_version": "1.0", "planner": "DETERMINISTIC_PHASE13", "primary_sections": ["CODE", "TESTS"], "secondary_sections": [], "complete_impact": False, "evidence_preserved": True, "impact_verified": False}
+    else:
+        result["presentation_plan"] = plan_presentation(payload.query, result)
     return result
 
 

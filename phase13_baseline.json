@@ -1,0 +1,37 @@
+{
+  "suite": "phase13_consolidated_validation",
+  "generated_at": "2026-11-24T08:26:44.503737+00:00",
+  "base_url": "http://127.0.0.1:8081",
+  "projects": {
+    "java": {
+      "path": "D:\\AIlearning\\spring-framework",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    }
+  },
+  "indexing_performed": false,
+  "passed": 1,
+  "failed": 0,
+  "manual_review": 0,
+  "results": [
+    {
+      "name": "java: repository inventory",
+      "status": "PASS",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    },
+    {
+      "name": "backend API available",
+      "status": null,
+      "elapsed_ms": 20054,
+      "error": "timed out"
+    }
+  ],
+  "limitations": [
+    "No automatic ground-truth accuracy score: review excerpts against source code.",
+    "Read-only unless --register is specified; existing indexes may be stale.",
+    "Performance timings include backend processing and external model/provider latency.",
+    "No load generation, memory profiling, crash recovery or full indexing benchmark without --register.",
+    "Do not interpret API success as validated call-graph or impact correctness."
+  ]
+}

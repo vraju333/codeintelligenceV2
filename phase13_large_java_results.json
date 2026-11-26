@@ -1,0 +1,151 @@
+{
+  "suite": "phase13_consolidated_validation",
+  "generated_at": "2026-11-16T13:48:01.030370+00:00",
+  "base_url": "http://127.0.0.1:8081",
+  "projects": {
+    "java": {
+      "path": "D:\\AIlearning\\spring-framework",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    }
+  },
+  "indexing_performed": false,
+  "passed": 2,
+  "failed": 3,
+  "manual_review": 4,
+  "results": [
+    {
+      "name": "java: repository inventory",
+      "status": "PASS",
+      "source_files": 9241,
+      "source_bytes": 53536468
+    },
+    {
+      "name": "backend API available",
+      "status": 200,
+      "elapsed_ms": 861,
+      "error": null
+    },
+    {
+      "name": "java: project selection",
+      "status": 200,
+      "elapsed_ms": 1151,
+      "error": null
+    },
+    {
+      "name": "java: architecture API response",
+      "status": "PASS",
+      "median_ms": 53070,
+      "max_ms": 64401,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 64401,
+          "response_chars": 2792,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebSocketMessageBrokerConfigurer**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\jav",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 41739,
+          "response_chars": 2724,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **WebSocketAnnotationMethodMessageHandler**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\java\\org\\springframework\\web\\socket\\messaging\\WebSocketAnnotationMethodMessageHandler.java`\n   - **Line Number:** 31\n   - **Source:** \n     ```java\n     import org.springframework.messaging.handler.annotation.support.AnnotationExceptionHandlerMethodResolver;\n     import org.springframework.messaging.simp.SimpMessageSendingOperations;\n     import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;\n     import org.springframework.web.method.ControllerAdviceBean;\n     ```\n\n2. **WebSocketMessageBrokerConfigurer**\n   - **File Path:** `D:\\AIlearning\\spring-framework\\spring-websocket\\src\\main\\jav",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: architecture semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: flow API response",
+      "status": "FAIL",
+      "median_ms": 120016,
+      "max_ms": 120023,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120010,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120023,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: flow semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: impact API response",
+      "status": "FAIL",
+      "median_ms": 120014,
+      "max_ms": 120016,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120016,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120011,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: impact semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: negative API response",
+      "status": "FAIL",
+      "median_ms": 120014,
+      "max_ms": 120023,
+      "attempts": [
+        {
+          "status": null,
+          "elapsed_ms": 120006,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        },
+        {
+          "status": null,
+          "elapsed_ms": 120023,
+          "response_chars": 0,
+          "excerpt": "",
+          "error": "timed out"
+        }
+      ]
+    },
+    {
+      "name": "java: negative semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    }
+  ],
+  "limitations": [
+    "No automatic ground-truth accuracy score: review excerpts against source code.",
+    "Read-only unless --register is specified; existing indexes may be stale.",
+    "Performance timings include backend processing and external model/provider latency.",
+    "No load generation, memory profiling, crash recovery or full indexing benchmark without --register.",
+    "Do not interpret API success as validated call-graph or impact correctness."
+  ]
+}

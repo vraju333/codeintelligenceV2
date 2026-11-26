@@ -1,0 +1,151 @@
+{
+  "suite": "phase13_consolidated_validation",
+  "generated_at": "2026-11-16T07:24:35.076496+00:00",
+  "base_url": "http://127.0.0.1:8081",
+  "projects": {
+    "java": {
+      "path": "D:\\AIlearning\\customer-account-service",
+      "source_files": 14,
+      "source_bytes": 24646
+    }
+  },
+  "indexing_performed": false,
+  "passed": 5,
+  "failed": 0,
+  "manual_review": 4,
+  "results": [
+    {
+      "name": "java: repository inventory",
+      "status": "PASS",
+      "source_files": 14,
+      "source_bytes": 24646
+    },
+    {
+      "name": "backend API available",
+      "status": 200,
+      "elapsed_ms": 65,
+      "error": null
+    },
+    {
+      "name": "java: project selection",
+      "status": 200,
+      "elapsed_ms": 61,
+      "error": null
+    },
+    {
+      "name": "java: architecture API response",
+      "status": "PASS",
+      "median_ms": 46786,
+      "max_ms": 47146,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 47146,
+          "response_chars": 4339,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **CustomerController**\n   - **File Path:** `src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java`\n   - **Source Snippet:**\n     ```java\n     package com.codeintelligence.customeraccount.controller;\n\n     import com.codeintelligence.customeraccount.model.Customer;\n     import com.codeintelligence.customeraccount.service.CustomerService;\n     import com.codeintelligence.customeraccount.xml.CustomerXmlRequest;\n     import org.springframework.http.HttpStatus;\n     import org.springframework.http.MediaType;\n     import org.springframework.http.ResponseEntity;\n     import org.springframework.web.bind.annotation.*;\n\n     @RestController\n     @RequestMapping(\"/api/customers\")\n     public class CustomerController {\n       ",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 46425,
+          "response_chars": 4541,
+          "excerpt": "Here are the main controllers, services, and repositories identified in the project, along with their source file evidence:\n\n### Controllers\n1. **CustomerController**\n   - **File Path:** `src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java`\n   - **Source Snippet:**\n     ```java\n     package com.codeintelligence.customeraccount.controller;\n\n     import com.codeintelligence.customeraccount.model.Customer;\n     import com.codeintelligence.customeraccount.service.CustomerService;\n     import com.codeintelligence.customeraccount.xml.CustomerXmlRequest;\n     import org.springframework.http.HttpStatus;\n     import org.springframework.http.MediaType;\n     import org.springframework.http.ResponseEntity;\n     import org.springframework.web.bind.annotation.*;\n\n     @RestController\n     @RequestMapping(\"/api/customers\")\n     public class CustomerController {\n       ",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: architecture semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: flow API response",
+      "status": "PASS",
+      "median_ms": 1086,
+      "max_ms": 1226,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 1226,
+          "response_chars": 29456,
+          "excerpt": "Live Java Phase 2 call_graph analysis for D:\\AIlearning\\customer-account-service\nAnalyzed 73 lexical Java methods; selected 1 starting methods; expanded 46 method candidates.\nEVIDENCE CLASSIFICATION: source lines and call expressions are directly observed; cross-class target resolution is NOT compiler-verified.\n\nMETHOD CustomerController.replace — src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java:30 [SHA256 0df5c84afdb4] @PutMapping(value = \"/{customerId}\", consumes = MediaType.APPLICATION_XML_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)\n    public Customer replace(@PathVariable String customerId, @RequestBody CustomerXmlRequest request)\n  CALL src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java:31 service.replace( => CustomerService.replace [RECEIVER_TYPE_INFERRED]\n\nMETHOD CustomerService.replace — src/main/jav",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 945,
+          "response_chars": 29456,
+          "excerpt": "Live Java Phase 2 call_graph analysis for D:\\AIlearning\\customer-account-service\nAnalyzed 73 lexical Java methods; selected 1 starting methods; expanded 46 method candidates.\nEVIDENCE CLASSIFICATION: source lines and call expressions are directly observed; cross-class target resolution is NOT compiler-verified.\n\nMETHOD CustomerController.replace — src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java:30 [SHA256 0df5c84afdb4] @PutMapping(value = \"/{customerId}\", consumes = MediaType.APPLICATION_XML_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)\n    public Customer replace(@PathVariable String customerId, @RequestBody CustomerXmlRequest request)\n  CALL src/main/java/com/codeintelligence/customeraccount/controller/CustomerController.java:31 service.replace( => CustomerService.replace [RECEIVER_TYPE_INFERRED]\n\nMETHOD CustomerService.replace — src/main/jav",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: flow semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: impact API response",
+      "status": "PASS",
+      "median_ms": 14158,
+      "max_ms": 14258,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 14258,
+          "response_chars": 552,
+          "excerpt": "**Deterministic evidence checks**\n- Impact classification: methods with exact source statements using the attribute (including mapper transformations and validation) are DIRECT_SOURCE; VERIFIED_CALL_GRAPH caller edges require call-graph evidence; remaining downstream paths are INFERRED_CANDIDATES.\n\nTo identify direct callers of a service method and distinguish verified calls from possible impacts, I will need the specific method signature that has changed. Please provide the method signature or the name of the service method you are referring to.",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 14058,
+          "response_chars": 574,
+          "excerpt": "**Deterministic evidence checks**\n- Impact classification: methods with exact source statements using the attribute (including mapper transformations and validation) are DIRECT_SOURCE; VERIFIED_CALL_GRAPH caller edges require call-graph evidence; remaining downstream paths are INFERRED_CANDIDATES.\n\nTo identify direct callers of a service method and distinguish verified calls from possible impacts, I will need the specific method signature that has changed. Please provide the method signature, and I will analyze the current source code to find the relevant information.",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: impact semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    },
+    {
+      "name": "java: negative API response",
+      "status": "PASS",
+      "median_ms": 18106,
+      "max_ms": 18492,
+      "attempts": [
+        {
+          "status": 200,
+          "elapsed_ms": 17719,
+          "response_chars": 1866,
+          "excerpt": "To determine whether every method in a repository executes at runtime, we would typically need to analyze the codebase for method invocations and ensure that there are no unreachable methods. However, verifying that every method executes at runtime is inherently challenging due to several factors:\n\n1. **Static Analysis Limitations**: Static code analysis can identify method definitions and their potential invocations, but it cannot guarantee that every method is called during execution. Some methods may be conditionally invoked based on runtime parameters or may be part of unused code paths.\n\n2. **Dynamic Behavior**: The actual execution of methods can depend on various runtime factors, such as user input, configuration settings, or external dependencies. Methods that are never invoked in a given execution context may still exist in the codebase.\n\n3. **Testing Coverage**: Even if a metho",
+          "error": null
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 18492,
+          "response_chars": 2107,
+          "excerpt": "To determine whether every method in a repository executes at runtime, we would need to analyze the codebase for method invocations and ensure that each method is called at least once during the execution of the application. This involves examining the call graph of the methods and identifying which methods are invoked by others.\n\nHowever, there are several limitations to this type of analysis:\n\n1. **Static Analysis Limitations**: Static analysis can identify method definitions and their signatures, but it cannot guarantee that a method will be executed at runtime. For example, methods may be defined but never called due to conditional logic, configuration settings, or other runtime factors.\n\n2. **Dynamic Behavior**: Some methods may only be invoked under specific conditions that are not easily detectable through static analysis. For instance, methods that are called in response to user ",
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "java: negative semantic/source accuracy",
+      "status": "MANUAL_REVIEW",
+      "reason": "Requires comparison against real repository source; nonempty response is not proof of accuracy"
+    }
+  ],
+  "limitations": [
+    "No automatic ground-truth accuracy score: review excerpts against source code.",
+    "Read-only unless --register is specified; existing indexes may be stale.",
+    "Performance timings include backend processing and external model/provider latency.",
+    "No load generation, memory profiling, crash recovery or full indexing benchmark without --register.",
+    "Do not interpret API success as validated call-graph or impact correctness."
+  ]
+}
