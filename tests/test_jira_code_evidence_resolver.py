@@ -1,13 +1,7 @@
-import importlib.util
 import subprocess
-import sys
-import types
-from pathlib import Path
-
-sys.modules.setdefault("db_models", types.SimpleNamespace(JiraKnowledge=type("JiraKnowledge", (), {})))
-spec = importlib.util.spec_from_file_location("resolver", Path(__file__).resolve().parents[1] / "services/jira/jira_code_evidence_resolver.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+from types import SimpleNamespace
+from db_models import JiraKnowledge, MappingDefinition
+from services.jira import jira_code_evidence_resolver as mod
 
 class Row:
     jira_id = "CAS-2"
@@ -27,7 +21,11 @@ class Query:
 
 class DB:
     def __init__(self, rows): self.rows = rows
-    def query(self, _): return Query(self.rows)
+    def query(self, model):
+        if model is JiraKnowledge: return Query(self.rows)
+        if model is MappingDefinition:
+            return Query([SimpleNamespace(project_path=r.project_path, target_attribute="countryCode") for r in self.rows])
+        raise AssertionError(f"Unexpected model: {model}")
 
 def test_aliases():
     assert mod._words("countryCode") == {"country", "code"}

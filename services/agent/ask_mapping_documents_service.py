@@ -1,6 +1,7 @@
 """Evidence-only mapping-document ASK fast path; never falls back to Git."""
 from __future__ import annotations
 import re
+import ntpath
 
 MAPPING = re.compile(r'\b(mapping|mappings|mapped|lineage|source[ -]to[ -]target)\b', re.I)
 DOCUMENT = re.compile(r'\b(document|documents|file|files|workbook|excel|spreadsheet|sheet|sheets|xls|xlsx)\b', re.I)
@@ -158,12 +159,28 @@ def mapping_documents_answer(db, query: str, project_path: str | None = None) ->
         match = re.search(r'(?i)(?:^|[_\s.-])v(\d+)(?=[_\s.-]|$)', name)
         return int(match.group(1)) if match else -1
     rows.sort(key=_mapping_version, reverse=True)
+    # Merge duplicate imports only when physical path, version, location and
+    # mapping content agree. Preserve conflicting historical evidence.
+    unique = {}
+    for row in rows:
+        prov = row.get('provenance') or {}
+        ref = prov.get('source_ref')
+        if ref and prov.get('sheet') is not None and prov.get('row') is not None:
+            key = (ntpath.normcase(ntpath.normpath(ref)), prov.get('document_version'),
+                   prov.get('sheet'), prov.get('row'),
+                   repr(sorted((k, v) for k, v in row.items() if k not in ('id', 'provenance'))))
+        else:
+            key = ('record', row.get('id'), repr(row))
+        if key not in unique:
+            unique[key] = row
+    rows = list(unique.values())
     documents = {}
     for row in rows:
         provenance = row.get('provenance') or {}
         doc_id = provenance.get('document_id') or row.get('document_id') or row.get('mapping_document_id')
         title = provenance.get('document') or row.get('document_title') or row.get('title') or row.get('filename')
-        key = str(doc_id or title or provenance.get('source_ref') or 'unspecified')
+        ref = provenance.get('source_ref')
+        key = (ntpath.normcase(ntpath.normpath(ref)), provenance.get('document_version')) if ref else ('record', str(doc_id or title or 'unspecified'))
         if key not in documents:
             documents[key] = {'document_id':doc_id, 'title':title or 'Mapping document (title unavailable)',
                               'source_ref':provenance.get('source_ref'), 'row_count':0}

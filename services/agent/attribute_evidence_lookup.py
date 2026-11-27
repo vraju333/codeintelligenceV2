@@ -51,8 +51,17 @@ def answer(db, query, project_path):
                 data=TestSuiteService().search(db,project_path=project,attribute=field,limit=500)
                 result['test_suites']=data
                 count=data['count']
-                lines.append(f'Imported test cases for {field}: {count} (not executed).')
-                lines.extend(f"- {r.get('scenario','')} — {r.get('source_filename','')}" for r in data.get('test_cases',[])[:30])
+                from services.agent.sdlc_report_service import unique_cases
+                groups = {}
+                for record in data.get('test_cases', []):
+                    groups.setdefault(str(record.get('jira') or '').upper(), []).append(record)
+                unique = [case for records in groups.values() for case in unique_cases(records)]
+                data['unique_test_cases'] = unique
+                data['unique_count'] = len(unique)
+                data['unique_count_complete'] = count == len(data.get('test_cases', []))
+                qualifier = '' if data['unique_count_complete'] else ' (returned records only)'
+                lines.append(f'Imported test records for {field}: {count}; unique test cases: {len(unique)}{qualifier} (not executed).')
+                lines.extend(f"- {r.get('test_id','')}: {r.get('scenario','')} — " + '; '.join(str(src.get('filename') or '') for src in r['sources']) for r in unique[:30])
             result['source_status'][kind]='FOUND' if count else 'NOT_FOUND'
         except Exception as exc:
             result['source_status'][kind]='ERROR'

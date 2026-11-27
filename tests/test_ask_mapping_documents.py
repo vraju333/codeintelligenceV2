@@ -23,4 +23,13 @@ class MappingIntentTests(unittest.TestCase):
             self.assertEqual(answer['mapping_count'], 1)
             self.assertEqual(answer['mapping_documents'][0]['row_count'], 1)
             self.assertEqual(answer['mapping_rows'][0]['row_number'], 4)
+    def test_duplicate_imports_preserve_distinct_rules(self):
+        with patch('services.lineage.mapping_intelligence_service.MappingIntelligenceService') as service:
+            def row(i, rule):
+                return {'id':i,'target_attribute':'email','mapping_rule':rule,'provenance':{'document_id':i,'document':'Map_V1.xlsx','document_version':'V1','source_ref':r'D:\repo\Map_V1.xlsx','sheet':'Mapping','row':5}}
+            service.return_value.search.return_value={'matches':[row(1,'trim'),row(2,'trim'),row(3,'lowercase')]}
+            result=mapping_documents_answer(None,'mapping documents for email')
+            self.assertEqual(result['mapping_count'],2)
+            self.assertEqual(len(result['mapping_documents']),1)
+            self.assertEqual(result['mapping_documents'][0]['row_count'],2)
 if __name__ == '__main__': unittest.main()

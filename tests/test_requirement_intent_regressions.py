@@ -1,6 +1,6 @@
 import ast,re,types
 from pathlib import Path
-source=Path('/mnt/data/ci_latest_router.py').read_text()
+source=(Path(__file__).resolve().parents[1] / 'routers' / 'requirement_impact_router.py').read_text(encoding='utf-8')
 mod=ast.parse(source)
 names={'canonical','mentioned','infer_country_attribute','requirement_clauses','scoped_country_policy','detect_value_rule_conflicts','interpret_requirement_intent'}
 functions=[node for node in mod.body if isinstance(node,ast.FunctionDef) and node.name in names]

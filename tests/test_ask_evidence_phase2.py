@@ -1,9 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from services.agent.ask_evidence_service import detect_attribute, is_change_question, _summary, attribute_change_history
-import sys
-from unittest.mock import MagicMock as _Mock
-sys.modules.setdefault("services.agent.knowledge_agent_service", _Mock())
 from routers.knowledge_agent_router import format_qa_evidence
 
 

@@ -26,6 +26,10 @@ from services.lineage.mapping_intelligence_service import MappingIntelligenceSer
 class EnterpriseKnowledgeSyncService:
     SOURCE_TYPES = {"JIRA", "DOCUMENT_FOLDER", "MAPPING_FOLDER", "TEST_SUITE_FOLDER"}
 
+    @staticmethod
+    def normalize_project_path(value: str | None) -> str:
+        return MappingIntelligenceService.normalize_project_path(value)
+
     def __init__(self) -> None:
         self.extractor = FileTextExtractor()
         self.knowledge = KnowledgeIngestionService()

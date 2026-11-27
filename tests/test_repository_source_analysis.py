@@ -81,3 +81,13 @@ class SemanticTests(unittest.TestCase):
             self.assertEqual([x['file'] for x in r['qualified_caller_evidence']],['Factory.java'])
             self.assertTrue(any(x['file']=='Other.java' and x['kind']=='SYNTACTIC_CALL_NOT_RESOLVED' for x in r['direct_caller_candidates']))
             self.assertFalse(r['impact_verified'])
+
+class ArchitectureCandidateTests(unittest.TestCase):
+    def test_framework_candidates_not_application_stereotypes(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/'framework'/'src'/'main'/'java'; p.mkdir(parents=True)
+            (p/'BeanFactory.java').write_text('public interface BeanFactory {}')
+            r=answer('Identify controllers, services and repositories',d,threshold=0)
+            self.assertEqual(r['architecture_candidates'][0]['class_name'],'BeanFactory')
+            self.assertFalse(r.get('components'))
+            self.assertFalse(r['impact_verified'])

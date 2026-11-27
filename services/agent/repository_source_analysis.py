@@ -173,13 +173,23 @@ def answer(query, project_path, *, threshold=1500, budget=12):
             response=result(root,query,rows,counts,scanned,skipped,limited,'SYMBOL_NOT_FOUND_IN_SEARCH' if not limited and not skipped and any(p.name == cls + ".java" for p in paths) else 'PARTIAL_SOURCE_EVIDENCE',cls,method,attr)
             response.update(analysis_elapsed_ms=round((time.monotonic()-start)*1000),source_cache_hits=cache_hits,inventory_cache_hit=inventory_hit, inventory_max_age_seconds=60, search_scope='Matching Java filenames in inventory snapshot; concrete method bodies only')
             return response
+    if architecture:
+        # Representative bounded architecture scan, not a full repository census.
+        # Prioritize conventional role filenames, then other production sources.
+        paths = [p for p in paths if production_source(p, root)]
+        paths.sort(key=lambda p: (not p.stem.endswith(('Controller','Service','Repository','Handler','Factory')), str(p)))
     for p in paths:
-        if time.monotonic()-start>budget: limited=True; break
+        if time.monotonic()-start> (min(budget, 7) if architecture else budget): limited=True; break
         test=any(x in p.relative_to(root).parts for x in ('test','tests','testFixtures','jmh'))
         if architecture and not production_source(p,root): continue
         s=read(p)
         if s is None: continue
         if architecture:
+            # Framework contracts are distinct from application stereotypes.
+            if p.stem.endswith(('Controller','Handler','Factory','Repository','Service')):
+                declaration = re.search(r'\b(?:class|interface|record)\s+' + re.escape(p.stem) + r'\b', _masked(s))
+                if declaration:
+                    add('architecture_candidates',p,s,declaration.start(),class_name=p.stem,kind='NAME_BASED_TYPE_CANDIDATE')
             if not any('@'+x in s or '.'+x in s for x in ('Controller','RestController','Service','Repository')): continue
             for m in ROLE.finditer(_masked(s)):
                 if re.search(r'(?i)(?:example|sample|demo|snippet)', '/'.join(p.relative_to(root).parts[:-1])): continue
@@ -227,6 +237,6 @@ def result(root,query,rows,counts,scanned,skipped,limited,status,cls,method,attr
     for kind, items in rows.items():
         lines.append(f'{kind}: {counts[kind]} observations')
         for x in items[:20]: lines.append(f"- {x['file']}:{x['line']} {x['statement']}")
-    if not rows.get('components') and not method and not attr: lines.append('No explicit production stereotype declarations found; framework roles and composed annotations are not evaluated.')
+    if not rows.get('components') and not method and not attr: lines.append('No explicit production stereotype declarations found; name-based type candidates are separate; composed annotations and framework roles are not verified.')
     if limited or skipped: lines.append('Scan incomplete; absence is not proof of nonexistence.')
     return dict(status=status,source='PHASE13_BOUNDED_SOURCE',project_path=str(root),query=query,target_class=cls,target_method=method,attribute=attr,files_read=scanned,files_skipped=skipped,scan_incomplete=limited or bool(skipped),truncated=limited or any(counts[k]>len(rows[k]) for k in counts),counts=dict(counts),**dict(rows),evidence_verified=False,execution_verified=False,impact_verified=False,complete_impact=False,cross_method_dataflow_verified=False,regression_impact_verified=False,answer='\n'.join(lines))

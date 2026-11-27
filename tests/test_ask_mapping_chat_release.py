@@ -1,11 +1,13 @@
 """Offline release guards for Ask evidence routing, document discovery and chat UX."""
 import ast
+import os
+import pytest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / 'services/agent/knowledge_agent_service.py'
 REGISTRY = ROOT / 'services/agent/knowledge_tool_registry.py'
 VERIFY = ROOT / 'services/knowledge/knowledge_hub_verification_service.py'
-PLUGIN = ROOT.parent / 'plugin/src/main/kotlin/com/codeintelligence/plugin/CodeIntelligenceToolWindowFactory.kt'
+PLUGIN_REL = Path('src/main/kotlin/com/codeintelligence/plugin/CodeIntelligenceToolWindowFactory.kt')
 
 def test_python_syntax():
     for p in (AGENT, REGISTRY, VERIFY):
@@ -30,7 +32,14 @@ def test_missing_optional_neo4j_relationships_are_guarded():
     assert 'def optional_count(' in text
 
 def test_plugin_preserves_submitted_questions_and_history():
-    text = PLUGIN.read_text()
+    configured = os.environ.get('CODEINTELLIGENCE_PLUGIN_ROOT')
+    roots = [Path(configured)] if configured else [ROOT / 'plugin', ROOT.parent / 'plugin', ROOT]
+    plugin = next((p / PLUGIN_REL for p in roots if (p / PLUGIN_REL).is_file()), None)
+    if plugin is None:
+        if configured:
+            pytest.fail('Configured plugin source not found: ' + configured)
+        pytest.skip('Optional plugin checkout absent; set CODEINTELLIGENCE_PLUGIN_ROOT to validate it')
+    text = plugin.read_text(encoding='utf-8')
     assert 'private val askHistory = StringBuilder()' in text
     assert 'askHistory.append("YOU\\n")' in text
     assert 'askHistory.append(EngineeringBriefFormatter.agentAnswer(json))' in text

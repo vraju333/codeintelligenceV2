@@ -158,7 +158,11 @@ def resolve_jira_code_candidates(db, project_path: str, base_ref: str | None = N
             # Match an explicit business attribute, not generic requirement words.
             identifiers = re.findall(r"[A-Za-z_][A-Za-z_0-9]*", item["statement"])
             matches = [ident for ident in identifiers
-                       if re.sub(r'[^a-z0-9]', '', ident.lower()) in accepted]
+                       if (re.sub(r'[^a-z0-9]', '', ident.lower()) in accepted
+                           or any(ident.startswith(prefix) and len(ident) > len(prefix)
+                                  and ident[len(prefix)].isupper()
+                                  and ident[len(prefix):].lower() in accepted
+                                  for prefix in ('get', 'set', 'is')))]
             if not matches: continue
             # Deterministic relevance, not statistical probability. Strong identifier match
             # + validation/mapping context; intentionally conservative.

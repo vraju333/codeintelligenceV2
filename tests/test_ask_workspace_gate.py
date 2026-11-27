@@ -1,22 +1,11 @@
 """Focused tests: run with `pytest -q tests/test_ask_workspace_gate.py`."""
 from datetime import datetime
 from types import SimpleNamespace
-import sys
-import types
+from db_models import JiraKnowledge, KnowledgeSyncSource
 
 from services.agent.ask_workspace_gate import (
     canonical, is_connector_inventory, connector_inventory, foreign_jira_guard,
 )
-
-class Column:
-    def in_(self, values):
-        return values
-
-class JiraKnowledge:
-    jira_id = Column()
-
-class KnowledgeSyncSource:
-    id = Column()
 
 class Query:
     def __init__(self, rows): self.rows = rows
@@ -27,12 +16,6 @@ class Query:
 class DB:
     def __init__(self, jiras=(), sources=()): self.jiras = jiras; self.sources = sources
     def query(self, cls): return Query(self.jiras if cls is JiraKnowledge else self.sources)
-
-def setup_module():
-    module = types.ModuleType('db_models')
-    module.JiraKnowledge = JiraKnowledge
-    module.KnowledgeSyncSource = KnowledgeSyncSource
-    sys.modules['db_models'] = module
 
 def test_connector_intent():
     assert is_connector_inventory('knowledge hub connections please')
