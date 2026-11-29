@@ -1,6 +1,10 @@
 """Commit-scoped Java source evidence; conservative, read-only static call paths."""
 from __future__ import annotations
 import re
+import logging
+from time import perf_counter
+
+log = logging.getLogger("uvicorn.error")
 from services.agent.jira_commit_trace_service import JiraCommitTraceService
 
 
@@ -54,7 +58,10 @@ def semantic_changes(trace: JiraCommitTraceService, commit: dict) -> list[dict]:
         if item.get('is_test'): continue
         new = trace.git('show', f'{sha}:{path}')
         old = trace.git('show', f'{parent}:{path}') if parent else ''
+        started = perf_counter()
+        log.warning("Historical semantic parse file=%s started", path)
         old_m, new_m = _methods(old), _methods(new)
+        log.warning("Historical semantic parse file=%s elapsed=%.3fs", path, perf_counter()-started)
         for name in sorted(set(old_m) | set(new_m)):
             before, after = old_m.get(name), new_m.get(name)
             if tokens(before['body'] if before else '') != tokens(after['body'] if after else ''):
@@ -104,9 +111,14 @@ def verified_paths(trace: JiraCommitTraceService, commit: dict, semantic: list[d
     files=trace.git('ls-tree','-r','--name-only',sha).splitlines()
     services={}
     controllers=[]
+    scanned = 0
+    started = perf_counter()
     for f in files:
         if not f.endswith('.java') or '/src/main/' not in '/'+f:continue
         if '/service/' not in '/'+f and '/controller/' not in '/'+f and 'Controller' not in f:continue
+        scanned += 1
+        if scanned == 1 or scanned % 25 == 0:
+            log.warning('Historical controller scan commit=%s files=%d elapsed=%.3fs', sha[:10], scanned, perf_counter()-started)
         src=trace.git('show',f'{sha}:{f}')
         class_match=re.search(r'\bclass\s+(\w+)',_mask(src))
         if not class_match:continue
@@ -114,6 +126,7 @@ def verified_paths(trace: JiraCommitTraceService, commit: dict, semantic: list[d
         if '/service/' in '/'+f:services[class_match.group(1)]=entry
         if ('Controller' in f or '/controller/' in '/'+f) and re.search(r'@(?:RestController|Controller)\b',src):
             controllers.append(entry)
+    log.warning("Historical controller scan finished files=%d elapsed=%.3fs", scanned, perf_counter()-started)
     results=[]
     for f,src,methods in controllers:
         # Look for controller-level RequestMapping before class declaration, not method mappings.

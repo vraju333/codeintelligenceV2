@@ -6,6 +6,10 @@ from database import get_db
 from services.agent.knowledge_agent_service import KnowledgeAgentService
 from collections import Counter, defaultdict
 import re
+import logging
+from time import perf_counter
+
+log = logging.getLogger("uvicorn.error")
 
 router = APIRouter(prefix="/api/knowledge-agent", tags=["Knowledge Agent"])
 service = KnowledgeAgentService()
@@ -483,7 +487,7 @@ def _requested_evidence(query: str) -> set[str]:
     return {key for key, pattern in terms.items() if re.search(pattern, query, re.I)}
 
 
-def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[str]) -> dict:
+def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[str], selected_project: str | None = None) -> dict:
     """Deterministic JIRA-first retrieval; graph absence does not erase SQL/Git evidence."""
     from config import settings
     from services.agent.ask_evidence_service import jira_impact, detect_attribute
@@ -496,34 +500,43 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
               "source": "JIRA_COMBINED_EVIDENCE", "evidence_warnings": [], "execution_verified": False}
     answers = []
     def fetch(label, fn):
+        started = perf_counter()
+        log.warning("JIRA %s stage=%s started", jira, label)
         try:
             return fn()
         except Exception as exc:
             output["evidence_warnings"].append(f"{label}: {type(exc).__name__}")
             return None
+        finally:
+            log.warning("JIRA %s stage=%s elapsed=%.3fs", jira, label, perf_counter()-started)
 
-    engineering = fetch("Git and Java", lambda: jira_impact(db, (jira,), include_qa=False))
-    if isinstance(engineering, dict):
-        output["engineering_evidence"] = engineering
-        answers.append(str(engineering.get("answer") or ""))
-        for entry in engineering.get("evidence") or []:
-            output.setdefault("affected_methods", []).extend(
-                sorted({x.get("method") for x in entry.get("semantic_changes") or [] if x.get("method")}))
-            output.setdefault("affected_apis", []).extend(entry.get("source_verified_endpoints") or [])
-            output.setdefault("git_commits", []).extend(entry.get("git_commits") or [])
-    trace_service = JiraCommitTraceService()
+    project = str(selected_project or getattr(settings, "JAVA_PROJECT_PATH", "") or getattr(settings, "PYTHON_PROJECT_PATH", "") or "")
+    trace_service = JiraCommitTraceService(project)
     trace = fetch("Commit trace", lambda: trace_service.analyse(jira))
+    paths = None
     if isinstance(trace, dict):
         output["git_commit_evidence"] = {jira: trace}
-        if trace.get("commits"):
-            answers.append(format_trace(trace))
-            paths = fetch("Commit call paths", lambda: analyse_commit_paths(trace_service, trace))
-            if isinstance(paths, dict):
-                output["commit_call_paths"] = {jira: paths}
-                answers.append(format_commit_paths(paths))
+        paths = fetch("Commit call paths", lambda: analyse_commit_paths(trace_service, trace))
+        if isinstance(paths, dict) and trace.get("commits"):
+            output["commit_call_paths"] = {jira: paths}
+    if isinstance(trace, dict) and isinstance(paths, dict):
+        engineering = fetch("Engineering evidence", lambda: jira_impact(
+            db, (jira,), include_qa=False, project_path=project,
+            precomputed={jira: {"trace": trace, "commit_paths": paths}}))
+        if isinstance(engineering, dict):
+            output["engineering_evidence"] = engineering
+            answers.append(str(engineering.get("answer") or ""))
+            for entry in engineering.get("evidence") or []:
+                output.setdefault("affected_methods", []).extend(
+                    sorted({x.get("method") for x in entry.get("semantic_changes") or [] if x.get("method")}))
+                output.setdefault("affected_apis", []).extend(entry.get("source_verified_endpoints") or [])
+                output.setdefault("git_commits", []).extend(entry.get("git_commits") or [])
+    if isinstance(trace, dict) and trace.get("commits"):
+        answers.append(format_trace(trace))
+        if isinstance(paths, dict):
+            answers.append(format_commit_paths(paths))
 
     attribute = detect_attribute(query)
-    project = str(getattr(settings, "JAVA_PROJECT_PATH", "") or getattr(settings, "PYTHON_PROJECT_PATH", "") or "")
     if "mapping" in requested and attribute:
         from services.agent.ask_mapping_documents_service import mapping_documents_answer
         mapping = fetch("Mapping", lambda: mapping_documents_answer(db, f"mapping documents for {attribute}"))
@@ -767,7 +780,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
         if jira_key and predevelopment and not historical_only:
             return _jira_requirement_impact(db, query, jira_key, payload.project_path)
         if jira_key and not re.search(r"\b(?:latest|last)\s+(?:commit|committed)\b", query, re.I):
-            return _jira_combined_evidence(db, query, jira_key, requested)
+            return _jira_combined_evidence(db, query, jira_key, requested, payload.project_path)
         from services.agent.ask_evidence_service import detect_attribute
         impact_attribute = detect_attribute(query)
         # Complete attribute history is a multi-source evidence request even when
@@ -1026,31 +1039,51 @@ def _scenario_baseline_history_answer(db: Session, query: str, project_path: str
 
 @router.post("/ask")
 def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(get_db)):
+    started = perf_counter()
+    log.warning("ASK started project=%s", payload.project_path)
+    try:
+        return _ask_with_presentation(payload, db)
+    finally:
+        log.warning("ASK finished elapsed=%.3fs", perf_counter()-started)
+
+def _ask_with_presentation(payload, db):
     """Keep established evidence retrieval, add a validated presentation contract."""
     from services.agent.ask_presentation_planner import plan_presentation
     from services.agent.ask_workspace_gate import (
         is_connector_inventory, connector_inventory, foreign_jira_guard,
     )
+    def timed(label, fn):
+        started = perf_counter()
+        log.warning("ASK stage=%s started", label)
+        try:
+            return fn()
+        finally:
+            log.warning("ASK stage=%s elapsed=%.3fs", label, perf_counter()-started)
     # Authoritative read-only inventories and workspace ownership checks run
     # before any LLM/RAG tool selection. This prevents cross-workspace leakage.
+    from services.agent.symbol_jira_history import answer as symbol_history
+    result = timed("symbol_jira_history", lambda: symbol_history(db, payload.query, payload.project_path))
+    if result is not None:
+        result["presentation_plan"] = {"schema_version":"1.0", "planner":"DETERMINISTIC_SYMBOL_HISTORY", "primary_sections":["JIRA", "CODE"], "secondary_sections":[], "complete_impact":False, "evidence_preserved":True, "impact_verified":False}
+        return result
     if is_connector_inventory(payload.query):
-        result = connector_inventory(db, payload.query, payload.project_path)
+        result = timed("connector_inventory", lambda: connector_inventory(db, payload.query, payload.project_path))
     else:
-        result = foreign_jira_guard(db, payload.query, payload.project_path)
+        result = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if result is None:
         from services.agent.attribute_evidence_lookup import answer as attribute_evidence
-        result = attribute_evidence(db, payload.query, payload.project_path)
+        result = timed("attribute_evidence", lambda: attribute_evidence(db, payload.query, payload.project_path))
     if result is None:
         from services.agent.repository_source_analysis import answer as repository_source
         from config import settings
-        result = repository_source(payload.query, payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None))
+        result = timed("repository_source", lambda: repository_source(payload.query, payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)))
     # Phase 13: source-backed large-Java attribute lookup before costly agent/RAG scans.
     # Only intercept explicit attribute-impact wording on large repositories.
     if result is None:
         from services.agent.large_repo_attribute_impact import answer as large_attribute_impact
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = large_attribute_impact(payload.query, active_project)
+        result = timed("large_attribute_impact", lambda: large_attribute_impact(payload.query, active_project))
     # Phase 13: bound broad, underspecified questions on very large source trees.
     # This is not a synthetic call graph: it asks for a concrete starting symbol
     # instead of triggering a multi-minute repo-wide analysis/agent loop.
@@ -1058,21 +1091,21 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
         from services.agent.large_repository_query_guard import answer as large_repo_guard
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = large_repo_guard(payload.query, active_project)
+        result = timed("large_repo_guard", lambda: large_repo_guard(payload.query, active_project))
     # Narrow semantic-answer routes precede broad mapping inventories and call graph expansion.
     if result is None:
         from services.agent.semantic_response_fix import answer as semantic_response_answer
-        result = semantic_response_answer(db, payload.query, payload.project_path)
+        result = timed("semantic_response_answer", lambda: semantic_response_answer(db, payload.query, payload.project_path))
     # Focused Java source traces take precedence over broad LLM/RAG fallback.
     if result is None:
         from services.agent.java_source_trace_answer import answer as source_trace_answer
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = source_trace_answer(payload.query, active_project)
+        result = timed("source_trace_answer", lambda: source_trace_answer(payload.query, active_project))
     # Evidence-sensitive queries require deterministic answers, not generated verification claims.
     if result is None:
         from services.agent.ask_accuracy_guard import answer as accuracy_answer
-        result = accuracy_answer(db, payload.query, payload.project_path)
+        result = timed("accuracy_answer", lambda: accuracy_answer(db, payload.query, payload.project_path))
     # Deterministic Java attribute/conditional analysis runs BEFORE generic search, RAG or LLM.
     # Attribute-flow questions must win over generic call
     # exploration and imported mapping-document retrieval.
@@ -1080,27 +1113,27 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
         from services.agent.java_attribute_flow_service import answer as live_attribute_flow
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = live_attribute_flow(payload.query, active_project)
+        result = timed("live_attribute_flow", lambda: live_attribute_flow(payload.query, active_project))
     # Call graph intent must be classified before lexical discovery,
     # project inventories, mapping retrieval, or the LLM agent.
     if result is None:
         from services.agent.phase2_flow_service import answer as live_phase2_flow
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = live_phase2_flow(payload.query, active_project)
+        result = timed("live_phase2_flow", lambda: live_phase2_flow(payload.query, active_project))
     # Explicit source-analysis intent wins over mapping-document inventories and
     # mapping-only agent routes. Preserve workspace/JIRA guards above.
     if result is None:
         from services.agent.code_understanding_service import answer as live_code_understanding
         from config import settings
         active_project = payload.project_path or getattr(settings, "JAVA_PROJECT_PATH", None)
-        result = live_code_understanding(payload.query, active_project)
+        result = timed("live_code_understanding", lambda: live_code_understanding(payload.query, active_project))
     if result is None:
-        result = _scenario_baseline_history_answer(db, payload.query, payload.project_path)
+        result = timed("_scenario_baseline_history_answer", lambda: _scenario_baseline_history_answer(db, payload.query, payload.project_path))
     if result is None:
-        result = _project_inventory_answer(db, payload.query, payload.project_path)
+        result = timed("_project_inventory_answer", lambda: _project_inventory_answer(db, payload.query, payload.project_path))
     if result is None:
-        result = _ask_knowledge_agent_impl(payload, db)
+        result = timed("_ask_knowledge_agent_impl", lambda: _ask_knowledge_agent_impl(payload, db))
     if not isinstance(result, dict):
         return result
     # Presentation only: never change the underlying evidence or imply verified links.
@@ -1109,7 +1142,12 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
     if result.get("source") in {"PHASE13_BOUNDED_SOURCE", "LARGE_REPOSITORY_QUERY_GUARD", "LARGE_REPOSITORY_ATTRIBUTE_SOURCE"}:
         result["presentation_plan"] = {"schema_version": "1.0", "planner": "DETERMINISTIC_PHASE13", "primary_sections": ["CODE", "TESTS"], "secondary_sections": [], "complete_impact": False, "evidence_preserved": True, "impact_verified": False}
     else:
-        result["presentation_plan"] = plan_presentation(payload.query, result)
+        started = perf_counter()
+        log.warning("ASK presentation started")
+        try:
+            result["presentation_plan"] = plan_presentation(payload.query, result)
+        finally:
+            log.warning("ASK presentation elapsed=%.3fs", perf_counter()-started)
     return result
 
 

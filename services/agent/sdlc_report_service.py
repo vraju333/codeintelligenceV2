@@ -93,12 +93,14 @@ def _jira_details(key):
         return {'status': 'UNAVAILABLE', 'reason': str(exc)[:300]}
 
 
-def build_report(db, *, jira, project, include_jira=True):
+def build_report(db, *, jira, project, include_jira=True, trace=None, commit_paths=None):
     key = jira_key(jira)
     project = project_path(project)
     git_service = JiraCommitTraceService(project)
-    trace = git_service.analyse(key)
-    commit_paths = analyse_commit_paths(git_service, trace)
+    if trace is None:
+        trace = git_service.analyse(key)
+    if commit_paths is None:
+        commit_paths = analyse_commit_paths(git_service, trace)
     paths = []
     semantic = []
     for entry in commit_paths.get('commits', []):

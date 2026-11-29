@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import re
-from pathlib import PureWindowsPath
+import logging
+from time import perf_counter
+from pathlib import PureWindowsPath, Path
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -12,6 +15,16 @@ from db_models import JiraKnowledge, MappingDefinition, MappingDocument, Scenari
 from services.lineage.mapping_dependencies import dependencies
 
 router = APIRouter(prefix='/api/requirement-impact', tags=['Requirement Impact'])
+
+_log = logging.getLogger("uvicorn.error")
+
+def _timed(stage, fn, *args, **kwargs):
+    started = perf_counter()
+    _log.warning("REQUIREMENT_IMPACT stage=%s started", stage)
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        _log.warning("REQUIREMENT_IMPACT stage=%s elapsed=%.3fs", stage, perf_counter() - started)
 
 class ImpactRequest(BaseModel):
     mode: str
@@ -418,7 +431,25 @@ def annotate_test_evidence(cases: list[dict], intent: dict) -> list[dict]:
         case['requirement_evidence_role'] = role
     return cases
 
-def proposed_http_operations(project: str, attributes: list[str]) -> list[dict]:
+def java_source_snapshot(project: str) -> list[tuple[Path, str]]:
+    """Request-local source snapshot; prune generated trees before traversal."""
+    root = Path(project).expanduser().resolve()
+    excluded = {'.git', '.gradle', 'build', 'target', 'out', '.idea'}
+    files = []
+    for directory, dirs, names in os.walk(root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in excluded)
+        for name in names:
+            if name.endswith('.java'):
+                files.append(Path(directory) / name)
+    result = []
+    for file in sorted(files):
+        if not file.is_file() or not file.resolve().is_relative_to(root) or file.stat().st_size > 1_000_000:
+            continue
+        result.append((file, file.read_text(encoding='utf-8', errors='replace')))
+    return result
+
+
+def proposed_http_operations(project: str, attributes: list[str], sources=None) -> list[dict]:
     """Read-only HTTP entry-point candidates; no claim of a resolved call graph."""
     from pathlib import Path
     import re
@@ -430,12 +461,7 @@ def proposed_http_operations(project: str, attributes: list[str]) -> list[dict]:
              'DeleteMapping': 'DELETE', 'GetMapping': 'GET'}
     # Only actual annotated endpoints are returned; method-level dependency
     # remains INFERRED until AST/call-graph analysis confirms it.
-    for file in sorted(root.rglob('*.java')):
-        if any(part in {'.git', 'build', 'target', 'out', '.gradle'} for part in file.relative_to(root).parts):
-            continue
-        if not file.is_file() or not file.resolve().is_relative_to(root) or file.stat().st_size > 1_000_000:
-            continue
-        text = file.read_text(encoding='utf-8', errors='replace')
+    for file, text in (sources if sources is not None else java_source_snapshot(project)):
         if '@RestController' not in text and '@Controller' not in text:
             continue
         base = re.search(r'@RequestMapping\s*\(\s*(?:value\s*=\s*|path\s*=\s*)?"([^"]+)"', text)
@@ -458,7 +484,7 @@ def proposed_http_operations(project: str, attributes: list[str]) -> list[dict]:
 
 
 
-def existing_java_evidence(project: str, attributes: list[str]) -> dict:
+def existing_java_evidence(project: str, attributes: list[str], sources=None) -> dict:
     """Bounded, read-only Java source discovery, NOT a verified call graph."""
     from pathlib import Path
     root = Path(project).expanduser().resolve()
@@ -476,13 +502,8 @@ def existing_java_evidence(project: str, attributes: list[str]) -> dict:
         r'(?:[\w.$<>?,\[\] ]+\s+)?([A-Za-z_$][\w$]*)\s*\([^;{}]*\)'
         r'\s*(?:throws\s+[\w., ]+)?\s*\{')
     skip = {'.git', '.gradle', 'build', 'target', 'out', '.idea'}
-    for file in sorted(root.rglob('*.java')):
-        if any(part in skip for part in file.relative_to(root).parts):
-            continue
-        if not file.is_file() or file.stat().st_size > 1_000_000:
-            continue
+    for file, source in (sources if sources is not None else java_source_snapshot(project)):
         result['files_scanned'] += 1
-        source = file.read_text(encoding='utf-8', errors='replace')
         lines = source.splitlines()
         rel = file.relative_to(root).as_posix()
         for line_no, line in enumerate(lines, 1):
@@ -495,6 +516,8 @@ def existing_java_evidence(project: str, attributes: list[str]) -> dict:
             if re.search(r'\b(?:private|public|protected)\s+[\w<>?,\[\]]+\s+\w+\s*[;=]', line):
                 result['fields'].append({'file': rel, 'line': line_no,
                     'text': line.strip()[:220], 'classification': 'SOURCE_FIELD'})
+        if not any(mentioned(source, a) for a in attributes):
+            continue
         for match in signature.finditer(source):
             method_name = match.group(1)
             if method_name in {'if', 'for', 'while', 'switch', 'catch', 'try', 'new'}:
@@ -519,7 +542,7 @@ def existing_java_evidence(project: str, attributes: list[str]) -> dict:
 
 
 
-def rank_http_operations_by_source(project: str, operations: list[dict], java_evidence: dict) -> dict:
+def rank_http_operations_by_source(project: str, operations: list[dict], java_evidence: dict, sources=None) -> dict:
     """Bounded source-backed, receiver-aware call candidates (not a Java AST/CFG).
 
     Walk controller -> injected service -> mapper/repository by looking at the
@@ -535,10 +558,7 @@ def rank_http_operations_by_source(project: str, operations: list[dict], java_ev
         r'(?m)^\s*(?:(?:public|protected|private|static|final|synchronized|abstract)\s+)*'
         r'(?:[\w.$<>?,\[\] ]+\s+)?([A-Za-z_$][\w$]*)\s*\([^;{}]*\)'
         r'\s*(?:throws\s+[\w., ]+)?\s*\{')
-    for file in sorted(root.rglob('*.java')):
-        if any(part in skip for part in file.relative_to(root).parts) or not file.is_file() or file.stat().st_size > 1_000_000:
-            continue
-        source = file.read_text(encoding='utf-8', errors='replace')
+    for file, source in (sources if sources is not None else java_source_snapshot(project)):
         class_match = re.search(r'\b(?:class|interface|record)\s+(\w+)', source)
         if not class_match:
             continue
@@ -778,8 +798,51 @@ def _operation_change_scope(op: dict, changed: list[str], requirement: str,
     return [], 'REVIEW_ONLY'
 
 
+def exceeds_live_java_limit(project: str, limit: int = 1500) -> bool:
+    """Count paths only, stopping at the existing live resolver's file limit."""
+    excluded = {'.git', '.idea', 'target', 'build', 'out', '.gradle', 'node_modules', '.venv'}
+    count = 0
+    for _, dirs, files in os.walk(Path(project).expanduser(), followlinks=False):
+        dirs[:] = [name for name in dirs if name not in excluded]
+        count += sum(name.endswith('.java') for name in files)
+        if count > limit:
+            return True
+    return False
+
+
+def historical_test_recommendations(commits):
+    """Recommend reviewing/running actual changed tests, never invented APIs."""
+    result = []
+    seen = set()
+    for commit in commits:
+        for file in commit.get('java_files', []):
+            if not file.get('is_test'):
+                continue
+            for method in file.get('changed_methods', []):
+                name = method.get('method')
+                if not name or method.get('change') not in ('ADDED', 'MODIFIED'):
+                    continue
+                key = (commit.get('sha'), file.get('file'), name)
+                if key in seen:
+                    continue
+                seen.add(key)
+                result.append({'scenario': f'Review and run historical test candidate {name}',
+                               'test_type': 'HISTORICAL_TEST_REVIEW',
+                               'classification': 'COMMIT_TEST_CANDIDATE_NOT_EXECUTED',
+                               'method': name, 'file': file.get('file'),
+                               'commit_sha': commit.get('sha'), 'line': method.get('line')})
+    return result
+
+
+def customer_template_context(operations):
+    # Existing customer templates require project-local controller evidence.
+    return any(re.match(r'^/api/customers(?:/|$)', str(op.get('endpoint', '')), re.I)
+               and op.get('controller_file') for op in operations)
+
+
 @router.post('/analyze')
 def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
+    _log.warning("REQUIREMENT_IMPACT entered mode=%s project=%s", request.mode, request.project)
     mode = request.mode.strip().lower()
     value = request.value.strip()
     if mode not in ('jira', 'requirement', 'attribute'):
@@ -874,14 +937,30 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
             scenarios.append({'scenario_code': row.scenario_code, 'name': row.scenario_name,
                               'http_method': row.http_method, 'endpoint': row.endpoint,
                               'matched_attributes': matches, 'relationship': 'SCENARIO_TEXT_MATCH'})
+    _log.warning("REQUIREMENT_IMPACT database_and_mapping stages completed attrs=%d", len(attrs))
+    historical_only = bool(request.project and mode == 'jira' and jira
+                           and _timed('live_scope_check', exceeds_live_java_limit, request.project))
+    trace = None
+    trace_error = None
+    if historical_only:
+        try:
+            from services.agent.jira_commit_trace_service import JiraCommitTraceService
+            trace = _timed('historical_commit_trace', JiraCommitTraceService(request.project).analyse, jira['jira_id'])
+        except Exception as exc:
+            _log.exception("Historical JIRA trace failed")
+            trace_error = type(exc).__name__
+    scope_note = ('Live repository-wide attribute and HTTP scans skipped: project exceeds 1500 Java paths. '
+                  'Historical Git evidence is evaluated separately; callers and current source coverage are not established.')
     # V2: Read-only, project-scoped source candidates. These are NOT verified
     # Jira-to-code relationships or resolved call graph edges.
     code_impact = {'status': 'NOT_CHECKED', 'candidates': [], 'verified_associations': [],
                    'note': 'Live Java source not checked.'}
-    if request.project and mode == 'jira' and jira:
+    if historical_only:
+        code_impact.update(status='LIVE_SCOPE_LIMIT', note=scope_note)
+    elif request.project and mode == 'jira' and jira:
         try:
             from services.jira.jira_code_evidence_resolver import resolve_jira_code_candidates
-            resolved = resolve_jira_code_candidates(db, request.project, jira_ids=[jira['jira_id']])
+            resolved = _timed("live_code_candidates", resolve_jira_code_candidates, db, request.project, jira_ids=[jira['jira_id']])
             code_impact = {
                 'status': 'CANDIDATES_FOUND' if resolved.get('candidates') else 'NO_CANDIDATES',
                 'mode': resolved.get('mode'),
@@ -896,7 +975,10 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
             code_impact = {'status': 'ERROR', 'candidates': [], 'verified_associations': [],
                            'note': f'Java source analysis failed: {type(exc).__name__}'}
 
-    java_evidence = existing_java_evidence(request.project, attrs) if request.project and attrs else {'status': 'NOT_CHECKED', 'methods': [], 'fields': [], 'database_annotations': []}
+    sources = _timed("java_source_snapshot", java_source_snapshot, request.project) if request.project and attrs and not historical_only else None
+    java_evidence = _timed("existing_java_evidence", existing_java_evidence, request.project, attrs, sources) if request.project and attrs and not historical_only else {'status': 'NOT_CHECKED', 'methods': [], 'fields': [], 'database_annotations': []}
+    if historical_only:
+        java_evidence.update(status='LIVE_SCOPE_LIMIT', limitations=[scope_note], files_scanned=0)
     # A bounded source scan is not a resolved call graph. Report that scan
     # separately instead of incorrectly claiming that no Java was checked.
     if mode == 'requirement' and java_evidence.get('status') == 'SCANNED':
@@ -909,9 +991,9 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
             'note': 'Bounded Java source scan completed. No verified change, resolved call graph, or Git association is implied.'
         }
     affected_operations = []
-    if request.project and attrs:
+    if request.project and attrs and not historical_only:
         try:
-            affected_operations = proposed_http_operations(request.project, attrs)
+            affected_operations = _timed("http_discovery", proposed_http_operations, request.project, attrs, sources)
         except (OSError, ValueError):
             pass
 
@@ -924,7 +1006,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
         op['attribute_candidates_classification'] = 'REQUIREMENT_PROPOSED_NOT_SOURCE_VERIFIED'
         op['source_verified_change_attributes'] = []
 
-    operation_evidence = rank_http_operations_by_source(request.project, affected_operations, java_evidence) if request.project and java_evidence.get('status') == 'SCANNED' else {'potentially_related': [], 'other_discovered': affected_operations}
+    operation_evidence = _timed("http_call_paths", rank_http_operations_by_source, request.project, affected_operations, java_evidence, sources) if request.project and affected_operations and java_evidence.get('status') == 'SCANNED' else {'potentially_related': [], 'other_discovered': affected_operations}
 
     operation_evidence = classify_requirement_operations(operation_evidence, change_attrs, mappings, java_evidence)
     for evidence_group in ('potentially_related', 'other_discovered'):
@@ -954,7 +1036,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
     # An explicitly requested generic PATCH is not fulfilled by an unrelated
     # field-specific PATCH route. Report the gap rather than implying coverage.
     patch_requested = bool(re.search(r'\b(?:PATCH|partial\s+update)\b', text, re.I))
-    if patch_requested and change_attrs:
+    if patch_requested and change_attrs and not historical_only:
         direct_patch = [op for op in affected_operations
                         if op.get('http_method') == 'PATCH'
                         and _endpoint_targets_attribute(op.get('endpoint', ''),
@@ -972,11 +1054,11 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
     git_commits = []
     verified_code = []
     test_cases = []
-    evidence_warnings = []
+    evidence_warnings = [scope_note] if historical_only else []
     if request.project:
         try:
             from services.knowledge.test_suite_service import TestSuiteService
-            tests = TestSuiteService()
+            tests = _timed("test_service_init", TestSuiteService)
             queries = []
             if jira:
                 queries.append((jira['jira_id'], ''))
@@ -984,7 +1066,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
                 queries.extend(('', attr) for attr in attrs)
             raw_cases = []
             for issue_key, attribute in queries:
-                result = tests.search(db, project_path=request.project,
+                result = _timed("test_search", tests.search, db, project_path=request.project,
                                       jira=issue_key, attribute=attribute, limit=500)
                 raw_cases.extend(result.get('test_cases', []))
             test_cases = annotate_test_evidence(consolidate_test_evidence(raw_cases), intent)
@@ -993,7 +1075,10 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
         if jira:
             try:
                 from services.agent.jira_commit_trace_service import JiraCommitTraceService
-                trace = JiraCommitTraceService(request.project).analyse(jira['jira_id'])
+                if trace_error:
+                    raise RuntimeError(trace_error)
+                if trace is None:
+                    trace = _timed('historical_commit_trace', JiraCommitTraceService(request.project).analyse, jira['jira_id'])
                 seen_sha = set()
                 seen_method = set()
                 for commit in trace.get('commits', []):
@@ -1003,7 +1088,9 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
                     seen_sha.add(sha)
                     git_commits.append({'sha': sha, 'subject': commit.get('subject'),
                                         'changed_files': commit.get('changed_files', []),
-                                        'relationship': 'EXPLICIT_JIRA_COMMIT_MESSAGE'})
+                                        'parent': commit.get('parent'), 'java_files': commit.get('java_files', []),
+                                        'relationship': 'EXPLICIT_JIRA_COMMIT_MESSAGE',
+                                        **{k: commit[k] for k in ('url', 'source_url_template', 'pull_request_url') if commit.get(k)}})
                     for file in commit.get('java_files', []):
                         for method in file.get('changed_methods', []):
                             key = (file.get('file'), method.get('method'), sha)
@@ -1016,7 +1103,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
                                 'classification': 'COMMIT_SCOPED_METHOD_CHANGE',
                                 'relationship': 'EXPLICIT_JIRA_COMMIT_MESSAGE'})
             except Exception as exc:
-                evidence_warnings.append('Git history unavailable: ' + type(exc).__name__)
+                evidence_warnings.append('Git history unavailable: ' + (trace_error or type(exc).__name__))
 
     # Historical JIRAs provide context, but must not redefine the active request.
     # In JIRA mode `text` is the selected JIRA's own title and description.
@@ -1042,195 +1129,213 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
 
     regression_recommendations = []
     recommendation_class = 'REQUIREMENT_DERIVED_NOT_EXECUTED'
-    # Require explicit prefix/concatenation intent, not merely co-occurrence of
-    # the two attributes in historical JIRAs or mapping workbooks.
-    prefix_rule = (
-        {'countrycode', 'accounttype'}.issubset({canonical(a) for a in attrs})
-        and bool(re.search(r'\b(?:prefix(?:ed|ing)?|prepend(?:ed|ing)?|concatenat(?:e|ed|ion|ing))\b',
-                           requirement_text))
-    )
-    if prefix_rule:
-        regression_recommendations.extend([
-            {'scenario': 'Prefix accountType with countryCode (US + PREMIUM -> USPREMIUM)',
-             'classification': recommendation_class},
-            {'scenario': 'Prefix accountType with another country code (IN + STANDARD -> INSTANDARD)',
-             'classification': recommendation_class},
-            {'scenario': 'Update an existing accountType and verify the countryCode prefix',
-             'classification': recommendation_class},
-            {'scenario': 'Check that repeated accountType updates do not duplicate the countryCode prefix',
-             'classification': recommendation_class},
-            {'scenario': 'Verify prefixed accountType is persisted and returned by read operations',
-             'classification': recommendation_class},
-        ])
-    if any(canonical(a) == 'fullname' for a in attrs) or (
-        'full name' in requirement_text and 'first' in requirement_text and 'last' in requirement_text
-    ):
-        regression_recommendations.extend([
-            {'scenario': 'Derive fullName from firstName and lastName', 'classification': recommendation_class},
-            {'scenario': 'Persist fullName and read it back', 'classification': recommendation_class},
-            {'scenario': 'Update firstName or lastName and verify fullName', 'classification': recommendation_class},
-            {'scenario': 'Handle missing or blank name components', 'classification': recommendation_class},
-        ])
-    if exactly_two and any(canonical(a) == 'countrycode' for a in attrs) and not any(canonical(c.get('attribute')) == 'countrycode' for c in intent.get('instruction_conflicts', [])):
-        regression_recommendations.extend([
-            {'scenario': 'Accept two-letter uppercase country code', 'classification': recommendation_class},
-            {'scenario': 'Reject three-letter country code', 'classification': recommendation_class},
-            {'scenario': 'Reject single-letter country code', 'classification': recommendation_class},
-            {'scenario': 'Normalize lowercase country code', 'classification': recommendation_class},
-            {'scenario': 'Regression: customer creation and replacement', 'classification': recommendation_class},
-        ])
-    # Modified-attribute requirements need their own requirement-specific tests.
-    # Historical countryCode plans do not prove a new restricted allow-list.
-    conflicted_attributes = {canonical(c.get('attribute')) for c in intent.get('instruction_conflicts', [])}
-    for attr in intent['modified_attributes']:
-        if canonical(attr) in conflicted_attributes:
-            regression_recommendations.append({
-                'scenario': f'Clarify conflicting acceptance/rejection rules for {attr} before defining validation tests',
-                'attribute': attr, 'test_type': 'CLARIFICATION_REQUIRED',
-                'classification': 'BLOCKED_BY_REQUIREMENT_CONFLICT'})
-            continue
-        allowed = [] if scoped_country_policy(text, attr) else explicit_allowed_values(requirement_text, attr)
-        if allowed:
-            for value_allowed in allowed:
+    customer_context = not historical_only and customer_template_context(affected_operations)
+    if customer_context:
+        # Require explicit prefix/concatenation intent, not merely co-occurrence of
+        # the two attributes in historical JIRAs or mapping workbooks.
+        prefix_rule = (
+            {'countrycode', 'accounttype'}.issubset({canonical(a) for a in attrs})
+            and bool(re.search(r'\b(?:prefix(?:ed|ing)?|prepend(?:ed|ing)?|concatenat(?:e|ed|ion|ing))\b',
+                               requirement_text))
+        )
+        if prefix_rule:
+            regression_recommendations.extend([
+                {'scenario': 'Prefix accountType with countryCode (US + PREMIUM -> USPREMIUM)',
+                 'classification': recommendation_class},
+                {'scenario': 'Prefix accountType with another country code (IN + STANDARD -> INSTANDARD)',
+                 'classification': recommendation_class},
+                {'scenario': 'Update an existing accountType and verify the countryCode prefix',
+                 'classification': recommendation_class},
+                {'scenario': 'Check that repeated accountType updates do not duplicate the countryCode prefix',
+                 'classification': recommendation_class},
+                {'scenario': 'Verify prefixed accountType is persisted and returned by read operations',
+                 'classification': recommendation_class},
+            ])
+        if any(canonical(a) == 'fullname' for a in attrs) or (
+            'full name' in requirement_text and 'first' in requirement_text and 'last' in requirement_text
+        ):
+            regression_recommendations.extend([
+                {'scenario': 'Derive fullName from firstName and lastName', 'classification': recommendation_class},
+                {'scenario': 'Persist fullName and read it back', 'classification': recommendation_class},
+                {'scenario': 'Update firstName or lastName and verify fullName', 'classification': recommendation_class},
+                {'scenario': 'Handle missing or blank name components', 'classification': recommendation_class},
+            ])
+        if exactly_two and any(canonical(a) == 'countrycode' for a in attrs) and not any(canonical(c.get('attribute')) == 'countrycode' for c in intent.get('instruction_conflicts', [])):
+            regression_recommendations.extend([
+                {'scenario': 'Accept two-letter uppercase country code', 'classification': recommendation_class},
+                {'scenario': 'Reject three-letter country code', 'classification': recommendation_class},
+                {'scenario': 'Reject single-letter country code', 'classification': recommendation_class},
+                {'scenario': 'Normalize lowercase country code', 'classification': recommendation_class},
+                {'scenario': 'Regression: customer creation and replacement', 'classification': recommendation_class},
+            ])
+        # Modified-attribute requirements need their own requirement-specific tests.
+        # Historical countryCode plans do not prove a new restricted allow-list.
+        conflicted_attributes = {canonical(c.get('attribute')) for c in intent.get('instruction_conflicts', [])}
+        for attr in intent['modified_attributes']:
+            if canonical(attr) in conflicted_attributes:
                 regression_recommendations.append({
-                    'scenario': f'Accept {attr} value {value_allowed} under the new validation rule',
-                    'attribute': attr, 'expected': 'ACCEPT', 'input_value': value_allowed,
-                    'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
-                    'classification': recommendation_class})
-            regression_recommendations.append({
-                'scenario': f'Reject {attr} values outside the allowed set ({", ".join(allowed)})',
-                'attribute': attr, 'expected': 'REJECT_UNLISTED',
-                'allowed_values': allowed,
-                'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
-                'classification': recommendation_class})
-            regression_recommendations.append({
-                'scenario': f'Apply the updated {attr} validation on customer creation and replacement',
-                'attribute': attr, 'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
-                'classification': recommendation_class})
-            for rejected in explicit_rejected_values(request.value, attr):
-                if rejected in allowed:
-                    continue
-                regression_recommendations.append({
-                    'scenario': f'Reject {attr} value {rejected} under the new validation rule',
-                    'attribute': attr, 'input_value': rejected, 'expected': 'REJECT',
-                    'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
-                    'classification': recommendation_class})
-            if explicitly_preserve_uppercase_normalization(request.value, attr):
-                for operation in ('POST /api/customers', 'PUT /api/customers/{customerId}'):
+                    'scenario': f'Clarify conflicting acceptance/rejection rules for {attr} before defining validation tests',
+                    'attribute': attr, 'test_type': 'CLARIFICATION_REQUIRED',
+                    'classification': 'BLOCKED_BY_REQUIREMENT_CONFLICT'})
+                continue
+            allowed = [] if scoped_country_policy(text, attr) else explicit_allowed_values(requirement_text, attr)
+            if allowed:
+                for value_allowed in allowed:
                     regression_recommendations.append({
-                        'scenario': f'Preserve lowercase-to-uppercase normalization of {attr} on {operation}',
-                        'attribute': attr, 'operation': operation,
-                        'input_value': allowed[0].lower(), 'expected_value': allowed[0],
-                        'expected': 'ACCEPT_AND_NORMALIZE',
+                        'scenario': f'Accept {attr} value {value_allowed} under the new validation rule',
+                        'attribute': attr, 'expected': 'ACCEPT', 'input_value': value_allowed,
                         'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
                         'classification': recommendation_class})
-        elif not scoped_country_policy(text, attr):
-            regression_recommendations.append({
-                'scenario': f'Validate the explicitly requested change to {attr} against its acceptance criteria',
-                'attribute': attr, 'test_type': 'MODIFIED_ATTRIBUTE_REGRESSION',
-                'classification': recommendation_class})
-    # Generate explicit API-level cases, not just a generic validation note.
-    # Do not apply this to intentionally different create/update policies.
-    for attr in intent['modified_attributes']:
-        if canonical(attr) in conflicted_attributes or scoped_country_policy(text, attr):
-            continue
-        allowed = explicit_allowed_values(text, attr)
-        if not allowed:
-            continue
-        rejected = [v for v in explicit_rejected_values(text, attr) if v not in allowed]
-        for operation in ('POST /api/customers', 'PUT /api/customers/{customerId}'):
-            for val in allowed:
                 regression_recommendations.append({
-                    'scenario': f'{operation}: accept {attr}={val}',
-                    'attribute': attr, 'operation': operation, 'input_value': val,
-                    'expected': 'ACCEPT', 'test_type': 'OPERATION_VALUE_VALIDATION',
+                    'scenario': f'Reject {attr} values outside the allowed set ({", ".join(allowed)})',
+                    'attribute': attr, 'expected': 'REJECT_UNLISTED',
+                    'allowed_values': allowed,
+                    'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
                     'classification': recommendation_class})
-            for val in rejected:
                 regression_recommendations.append({
-                    'scenario': f'{operation}: reject {attr}={val}',
-                    'attribute': attr, 'operation': operation, 'input_value': val,
-                    'expected': 'REJECT', 'test_type': 'OPERATION_VALUE_VALIDATION',
+                    'scenario': f'Apply the updated {attr} validation on customer creation and replacement',
+                    'attribute': attr, 'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
                     'classification': recommendation_class})
-    for policy in intent.get('operation_scoped_policies', []):
-        attr = policy['attribute']
-        for val in policy['create_allowed']:
-            # Values valid for creation remain valid for updates; legacy values
-            # are additional update-only exceptions, not replacements.
+                for rejected in explicit_rejected_values(request.value, attr):
+                    if rejected in allowed:
+                        continue
+                    regression_recommendations.append({
+                        'scenario': f'Reject {attr} value {rejected} under the new validation rule',
+                        'attribute': attr, 'input_value': rejected, 'expected': 'REJECT',
+                        'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
+                        'classification': recommendation_class})
+                if explicitly_preserve_uppercase_normalization(request.value, attr):
+                    for operation in ('POST /api/customers', 'PUT /api/customers/{customerId}'):
+                        regression_recommendations.append({
+                            'scenario': f'Preserve lowercase-to-uppercase normalization of {attr} on {operation}',
+                            'attribute': attr, 'operation': operation,
+                            'input_value': allowed[0].lower(), 'expected_value': allowed[0],
+                            'expected': 'ACCEPT_AND_NORMALIZE',
+                            'test_type': 'MODIFIED_ATTRIBUTE_VALIDATION',
+                            'classification': recommendation_class})
+            elif not scoped_country_policy(text, attr):
+                regression_recommendations.append({
+                    'scenario': f'Validate the explicitly requested change to {attr} against its acceptance criteria',
+                    'attribute': attr, 'test_type': 'MODIFIED_ATTRIBUTE_REGRESSION',
+                    'classification': recommendation_class})
+        # Generate explicit API-level cases, not just a generic validation note.
+        # Do not apply this to intentionally different create/update policies.
+        for attr in intent['modified_attributes']:
+            if canonical(attr) in conflicted_attributes or scoped_country_policy(text, attr):
+                continue
+            allowed = explicit_allowed_values(text, attr)
+            if not allowed:
+                continue
+            rejected = [v for v in explicit_rejected_values(text, attr) if v not in allowed]
             for operation in ('POST /api/customers', 'PUT /api/customers/{customerId}'):
+                for val in allowed:
+                    regression_recommendations.append({
+                        'scenario': f'{operation}: accept {attr}={val}',
+                        'attribute': attr, 'operation': operation, 'input_value': val,
+                        'expected': 'ACCEPT', 'test_type': 'OPERATION_VALUE_VALIDATION',
+                        'classification': recommendation_class})
+                for val in rejected:
+                    regression_recommendations.append({
+                        'scenario': f'{operation}: reject {attr}={val}',
+                        'attribute': attr, 'operation': operation, 'input_value': val,
+                        'expected': 'REJECT', 'test_type': 'OPERATION_VALUE_VALIDATION',
+                        'classification': recommendation_class})
+        for policy in intent.get('operation_scoped_policies', []):
+            attr = policy['attribute']
+            for val in policy['create_allowed']:
+                # Values valid for creation remain valid for updates; legacy values
+                # are additional update-only exceptions, not replacements.
+                for operation in ('POST /api/customers', 'PUT /api/customers/{customerId}'):
+                    regression_recommendations.append({
+                        'scenario': f'{operation}: accept {attr}={val}',
+                        'attribute': attr, 'operation': operation,
+                        'input_value': val, 'expected': 'ACCEPT',
+                        'test_type': 'OPERATION_SCOPED_VALIDATION',
+                        'classification': recommendation_class})
+            for val in policy['update_additionally_allowed']:
+                for operation, expected in [('POST /api/customers', 'REJECT'),
+                                            ('PUT /api/customers/{customerId}', 'ACCEPT_FOR_EXISTING_CUSTOMER')]:
+                    regression_recommendations.append({
+                        'scenario': f'{operation}: {expected} legacy {attr}={val}',
+                        'attribute': attr, 'operation': operation, 'input_value': val,
+                        'expected': expected, 'test_type': 'OPERATION_SCOPED_VALIDATION',
+                        'classification': recommendation_class})
+        # Separate acceptance recommendations for new fields from regression
+        # protection for behavior the requirement explicitly says not to change.
+        for attr in intent['new_attributes']:
+            regression_recommendations.extend([
+                {'scenario': f'Accept the new {attr} field when provided',
+                 'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class},
+                {'scenario': f'Verify {attr} is persisted and returned in customer responses',
+                 'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class},
+            ])
+            if re.search(r'\boptional\b', requirement_text):
                 regression_recommendations.append({
-                    'scenario': f'{operation}: accept {attr}={val}',
-                    'attribute': attr, 'operation': operation,
-                    'input_value': val, 'expected': 'ACCEPT',
-                    'test_type': 'OPERATION_SCOPED_VALIDATION',
-                    'classification': recommendation_class})
-        for val in policy['update_additionally_allowed']:
-            for operation, expected in [('POST /api/customers', 'REJECT'),
-                                        ('PUT /api/customers/{customerId}', 'ACCEPT_FOR_EXISTING_CUSTOMER')]:
+                    'scenario': f'Verify {attr} may be omitted without breaking existing requests',
+                    'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class})
+        # Operation-specific acceptance coverage for newly introduced fields.
+        # Recommendations are plans, never executed test evidence.
+        for attr in intent['new_attributes']:
+            requested_patch = bool(re.search(r'\b(?:PATCH|partial\s+update)\b', requirement_text, re.I))
+            for verb, endpoint in [('POST', '/api/customers'), ('PUT', '/api/customers/{customerId}')]:
                 regression_recommendations.append({
-                    'scenario': f'{operation}: {expected} legacy {attr}={val}',
-                    'attribute': attr, 'operation': operation, 'input_value': val,
-                    'expected': expected, 'test_type': 'OPERATION_SCOPED_VALIDATION',
+                    'scenario': f'{verb} {endpoint}: accept and persist {attr}, then verify GET readback',
+                    'attribute': attr, 'operation': f'{verb} {endpoint}',
+                    'test_type': 'NEW_FEATURE_OPERATION_ACCEPTANCE', 'classification': recommendation_class})
+            if requested_patch:
+                regression_recommendations.append({
+                    'scenario': f'PATCH customer: update only {attr}, persist it, and preserve unrelated fields; verify a suitable PATCH endpoint exists',
+                    'attribute': attr, 'operation': 'PATCH customer (endpoint to be verified)',
+                    'test_type': 'NEW_FEATURE_API_GAP_ACCEPTANCE', 'classification': recommendation_class})
+            for endpoint in ['/api/customers/{customerId}', '/api/customers']:
+                regression_recommendations.append({
+                    'scenario': f'GET {endpoint}: response includes persisted {attr} where present',
+                    'attribute': attr, 'operation': f'GET {endpoint}',
+                    'test_type': 'NEW_FEATURE_OPERATION_ACCEPTANCE', 'classification': recommendation_class})
+            if re.search(r'\boptional\b', requirement_text, re.I):
+                regression_recommendations.append({
+                    'scenario': f'Existing customer with no {attr}: POST/PUT and GET remain backward compatible',
+                    'attribute': attr, 'test_type': 'BACKWARD_COMPATIBILITY', 'classification': recommendation_class})
+            # Explicit allowed values for a newly added enumerated field.
+            for allowed in explicit_allowed_values(requirement_text, attr):
+                regression_recommendations.append({
+                    'scenario': f'Accept {attr}={allowed} in customer create/update',
+                    'attribute': attr, 'input_value': allowed, 'expected': 'ACCEPT',
+                    'test_type': 'NEW_FEATURE_VALUE_VALIDATION', 'classification': recommendation_class})
+            if explicit_allowed_values(requirement_text, attr):
+                regression_recommendations.append({
+                    'scenario': f'Reject unsupported {attr} value in customer create/update',
+                    'attribute': attr, 'allowed_values': explicit_allowed_values(requirement_text, attr),
+                    'expected': 'REJECT_UNLISTED', 'test_type': 'NEW_FEATURE_VALUE_VALIDATION',
                     'classification': recommendation_class})
-    # Separate acceptance recommendations for new fields from regression
-    # protection for behavior the requirement explicitly says not to change.
-    for attr in intent['new_attributes']:
-        regression_recommendations.extend([
-            {'scenario': f'Accept the new {attr} field when provided',
-             'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class},
-            {'scenario': f'Verify {attr} is persisted and returned in customer responses',
-             'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class},
-        ])
-        if re.search(r'\boptional\b', requirement_text):
+        if re.search(r'\b(?:do\s+not\s+(?:modify|change)|preserve|unchanged)\b', requirement_text, re.I) and re.search(r'\b(?:DELETE|deletion)\b', requirement_text, re.I):
             regression_recommendations.append({
-                'scenario': f'Verify {attr} may be omitted without breaking existing requests',
-                'test_type': 'NEW_FEATURE_ACCEPTANCE', 'classification': recommendation_class})
-    # Operation-specific acceptance coverage for newly introduced fields.
-    # Recommendations are plans, never executed test evidence.
-    for attr in intent['new_attributes']:
-        requested_patch = bool(re.search(r'\b(?:PATCH|partial\s+update)\b', requirement_text, re.I))
-        for verb, endpoint in [('POST', '/api/customers'), ('PUT', '/api/customers/{customerId}')]:
+                'scenario': 'DELETE customer behavior remains unchanged; no new attribute implementation is required in DELETE',
+                'operation': 'DELETE /api/customers/{customerId}',
+                'test_type': 'REGRESSION_PROTECTION', 'classification': recommendation_class})
+        for attr in intent['protected_attributes']:
             regression_recommendations.append({
-                'scenario': f'{verb} {endpoint}: accept and persist {attr}, then verify GET readback',
-                'attribute': attr, 'operation': f'{verb} {endpoint}',
-                'test_type': 'NEW_FEATURE_OPERATION_ACCEPTANCE', 'classification': recommendation_class})
-        if requested_patch:
-            regression_recommendations.append({
-                'scenario': f'PATCH customer: update only {attr}, persist it, and preserve unrelated fields; verify a suitable PATCH endpoint exists',
-                'attribute': attr, 'operation': 'PATCH customer (endpoint to be verified)',
-                'test_type': 'NEW_FEATURE_API_GAP_ACCEPTANCE', 'classification': recommendation_class})
-        for endpoint in ['/api/customers/{customerId}', '/api/customers']:
-            regression_recommendations.append({
-                'scenario': f'GET {endpoint}: response includes persisted {attr} where present',
-                'attribute': attr, 'operation': f'GET {endpoint}',
-                'test_type': 'NEW_FEATURE_OPERATION_ACCEPTANCE', 'classification': recommendation_class})
-        if re.search(r'\boptional\b', requirement_text, re.I):
-            regression_recommendations.append({
-                'scenario': f'Existing customer with no {attr}: POST/PUT and GET remain backward compatible',
-                'attribute': attr, 'test_type': 'BACKWARD_COMPATIBILITY', 'classification': recommendation_class})
-        # Explicit allowed values for a newly added enumerated field.
-        for allowed in explicit_allowed_values(requirement_text, attr):
-            regression_recommendations.append({
-                'scenario': f'Accept {attr}={allowed} in customer create/update',
-                'attribute': attr, 'input_value': allowed, 'expected': 'ACCEPT',
-                'test_type': 'NEW_FEATURE_VALUE_VALIDATION', 'classification': recommendation_class})
-        if explicit_allowed_values(requirement_text, attr):
-            regression_recommendations.append({
-                'scenario': f'Reject unsupported {attr} value in customer create/update',
-                'attribute': attr, 'allowed_values': explicit_allowed_values(requirement_text, attr),
-                'expected': 'REJECT_UNLISTED', 'test_type': 'NEW_FEATURE_VALUE_VALIDATION',
-                'classification': recommendation_class})
-    if re.search(r'\b(?:do\s+not\s+(?:modify|change)|preserve|unchanged)\b', requirement_text, re.I) and re.search(r'\b(?:DELETE|deletion)\b', requirement_text, re.I):
-        regression_recommendations.append({
-            'scenario': 'DELETE customer behavior remains unchanged; no new attribute implementation is required in DELETE',
-            'operation': 'DELETE /api/customers/{customerId}',
-            'test_type': 'REGRESSION_PROTECTION', 'classification': recommendation_class})
-    for attr in intent['protected_attributes']:
-        regression_recommendations.append({
-            'scenario': f'Verify existing {attr} behavior remains unchanged',
-            'test_type': 'REGRESSION_PROTECTION', 'classification': recommendation_class})
+                'scenario': f'Verify existing {attr} behavior remains unchanged',
+                'test_type': 'REGRESSION_PROTECTION', 'classification': recommendation_class})
+    else:
+        regression_recommendations = historical_test_recommendations(git_commits)
+        evidence_warnings.append('Customer-specific recommendation templates withheld: no eligible project-local customer controller evidence. Historical test candidates are not executed tests.')
+        if historical_only:
+            # A changed method name is not proof of a new business field.
+            method_names = {canonical(m.get('method')) for c in git_commits
+                            for f in c.get('java_files', []) if not f.get('is_test')
+                            for m in f.get('changed_methods', []) if m.get('method')}
+            mapped_names = {canonical(m.get('target_attribute')) for m in mappings}
+            excluded = method_names - mapped_names
+            for key in ('new_attributes', 'modified_attributes', 'changed_attributes'):
+                intent[key] = [a for a in intent.get(key, []) if canonical(a) not in excluded]
+            intent['historical_method_candidates'] = sorted({m.get('method') for c in git_commits
+                for f in c.get('java_files', []) if not f.get('is_test')
+                for m in f.get('changed_methods', []) if m.get('method')})
+            attrs = [a for a in attrs if canonical(a) not in excluded]
     for recommendation in regression_recommendations:
         recommendation.setdefault('test_type', 'CHANGE_REGRESSION')
-    found = bool(historical or mappings or scenarios or code_impact.get('candidates'))
+    found = bool(historical or mappings or scenarios or git_commits or code_impact.get('candidates'))
     if intent.get('clarification_required'):
         result_status = 'CLARIFICATION_REQUIRED'
     elif found:
@@ -1258,7 +1363,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
     # needs an actionable review checklist. These are NOT verified source gaps.
     existing_mapping_attrs = {canonical(r.get('target_attribute')) for r in mappings}
     mapping_source_gaps = list(operation_evidence.get('mapping_source_gaps', [])) if isinstance(operation_evidence, dict) else []
-    for attr in intent['new_attributes']:
+    for attr in (intent['new_attributes'] if customer_context else []):
         if canonical(attr) in existing_mapping_attrs:
             continue
         for component in ('REQUEST_RESPONSE_DTO', 'DOMAIN_MODEL', 'PERSISTENCE_MAPPING',
@@ -1268,6 +1373,7 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
                 'classification': 'NEW_ATTRIBUTE_IMPLEMENTATION_GAP_REVIEW_REQUIRED',
                 'verification_status': 'NOT_VERIFIED',
                 'note': f'No imported mapping evidence for {attr}; verify {component.lower().replace("_", " ")} in the project before implementing. Absence is not proven.'})
+    _log.warning('REQUIREMENT_IMPACT response ready')
     return {'status': result_status, 'mode': mode, 'input': value,
             'project': request.project, 'jira': jira, 'attributes': attrs, 'requirement_intent': intent,
             'clarification_required': bool(intent.get('clarification_required')), 'requirement_conflicts': intent.get('instruction_conflicts', []),
@@ -1278,4 +1384,4 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
             'evidence_warnings': evidence_warnings, 'mapping_conflicts': conflicts,
             'regression_recommendations': regression_recommendations,
             'evidence_boundary': 'Historical JIRA matches are requirement mentions, not verified Git/PR links. Mapping rows are imported documentary evidence; scenario matches are text matches, not test execution.',
-            'unavailable': ['Verified Neo4j dependency traversal', 'Test execution verification', 'Release baseline impact not composed']}
+            'unavailable': ['Verified Neo4j dependency traversal', 'Test execution verification', 'Release baseline impact not composed'] + (['Live Java and HTTP coverage', 'Historical caller resolution'] if historical_only else [])}

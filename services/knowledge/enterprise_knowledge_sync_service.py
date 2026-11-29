@@ -218,10 +218,10 @@ class EnterpriseKnowledgeSyncService:
             return " ".join(x for x in (text, children) if x).strip()
         return str(value)
 
-    def _jira_request(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        base = settings.JIRA_BASE_URL.rstrip("/")
+    def _jira_request(self, path: str, payload: dict[str, Any] | None = None, *, base_url: str | None = None, anonymous: bool = False) -> dict[str, Any]:
+        base = (base_url or settings.JIRA_BASE_URL).rstrip("/")
         headers = {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": "CodeIntelligence/KnowledgeSync"}
-        if settings.JIRA_EMAIL or settings.JIRA_API_TOKEN:
+        if not anonymous and (settings.JIRA_EMAIL or settings.JIRA_API_TOKEN):
             if not settings.JIRA_EMAIL or not settings.JIRA_API_TOKEN:
                 raise ValueError("Set both JIRA_EMAIL and JIRA_API_TOKEN")
             raw = f"{settings.JIRA_EMAIL}:{settings.JIRA_API_TOKEN}".encode()
@@ -285,15 +285,70 @@ class EnterpriseKnowledgeSyncService:
                 parts = re.split(r"\border\s+by\b", jql, maxsplit=1, flags=re.I)
                 jql = f"({parts[0].strip()}) AND {constraint} ORDER BY {parts[1].strip()}"
             else: jql = f"({jql}) AND {constraint}"
-        issues: list[dict[str, Any]] = []; next_token = None
+        from urllib.parse import urlsplit
+        base_url = str(source.location or settings.JIRA_BASE_URL).strip().rstrip("/")
+        apache = urlsplit(base_url).hostname == "issues.apache.org"
+        # Kafka validation imports recent resolved bugs, not the oldest issues.
+        # Keep other Jira projects and Cloud connectors unchanged.
+        if apache and project_key == "KAFKA":
+            base_jql = ("project = KAFKA AND status in (Resolved, Closed) "
+                        "AND issuetype = Bug ORDER BY resolved DESC")
+            jql = base_jql
+            if cursor:
+                jql = ("project = KAFKA AND status in (Resolved, Closed) "
+                       f'AND issuetype = Bug AND updated >= "{cursor}" ORDER BY resolved DESC')
+        api_version = str(config.get("api_version") or (2 if apache else 3))
+        if api_version not in {"2", "3"}:
+            raise ValueError("Jira api_version must be 2 or 3")
+        anonymous = config.get("anonymous", apache)
+        if not isinstance(anonymous, bool):
+            raise ValueError("Jira anonymous must be a boolean")
+        if not anonymous and base_url != settings.JIRA_BASE_URL.rstrip("/"):
+            raise ValueError("Refusing to send global Jira credentials to a different source URL")
+        limit = int(config.get("max_issues", 100 if apache else 0))
+        if limit < 0:
+            raise ValueError("Jira max_issues must be nonnegative")
+        # Bounded imports reconcile from the beginning so increasing the cap
+        # includes earlier records and does not lose unprocessed issues.
+        if limit:
+            jql = base_jql
+        issues: list[dict[str, Any]] = []
+        next_token = None
+        seen_tokens = set()
+        start_at = 0
         while True:
-            payload: dict[str, Any] = {"jql": jql, "maxResults": 100,
+            payload: dict[str, Any] = {"jql": jql, "maxResults": min(100, limit - len(issues)) if limit else 100,
                 "fields": ["summary","description","status","issuetype","components","labels","priority","fixVersions","updated"]}
-            if next_token: payload["nextPageToken"] = next_token
-            page = self._jira_request("/rest/api/3/search/jql", payload)
-            issues.extend(page.get("issues") or [])
-            next_token = page.get("nextPageToken")
-            if not next_token: break
+            if api_version == "2":
+                payload["startAt"] = start_at
+            elif next_token:
+                payload["nextPageToken"] = next_token
+            page = self._jira_request("/rest/api/2/search" if api_version == "2" else "/rest/api/3/search/jql", payload,
+                                      base_url=base_url, anonymous=anonymous)
+            if not isinstance(page, dict) or not isinstance(page.get("issues"), list):
+                raise RuntimeError("Invalid Jira search response: missing issues list")
+            batch = page["issues"]
+            if any(not isinstance(issue, dict) or not issue.get("key") for issue in batch):
+                raise RuntimeError("Invalid Jira search response: issue key missing")
+            issues.extend(batch[:limit-len(issues)] if limit else batch)
+            if limit and len(issues) >= limit:
+                break
+            if api_version == "2":
+                total = page.get("total")
+                if not isinstance(total, int):
+                    raise RuntimeError("Invalid Jira v2 search response: missing total")
+                start_at += len(batch)
+                if start_at >= total:
+                    break
+                if not batch:
+                    raise RuntimeError("Jira pagination stopped before reaching total")
+            else:
+                next_token = page.get("nextPageToken")
+                if not next_token:
+                    break
+                if next_token in seen_tokens:
+                    raise RuntimeError("Jira returned a repeated pagination token")
+                seen_tokens.add(next_token)
         created=updated=skipped=0; newest=source.last_cursor
         for issue in issues:
             key=str(issue.get("key") or "").upper(); fields=issue.get("fields") or {}; changed=str(fields.get("updated") or "")

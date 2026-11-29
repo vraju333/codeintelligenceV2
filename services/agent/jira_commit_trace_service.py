@@ -5,8 +5,13 @@ No inferred JIRA link, endpoint, or test execution is promoted to verified evide
 from __future__ import annotations
 
 import re
+import logging
+from time import perf_counter
+
+log = logging.getLogger("uvicorn.error")
 import subprocess
 from pathlib import Path
+from urllib.parse import urlsplit, quote
 from config import settings
 
 
@@ -20,6 +25,31 @@ class JiraCommitTraceService:
         if proc.returncode:
             raise ValueError('Git evidence unavailable: ' + proc.stderr.strip()[:350])
         return proc.stdout
+
+    def repository_links(self, sha, subject):
+        try:
+            remote = self.git('remote', 'get-url', 'origin').strip()
+            if re.match(r'^[^/@]+@[^/:]+:', remote):
+                remote = 'ssh://' + remote.replace(':', '/', 1)
+            u = urlsplit(remote)
+            host = u.hostname or ''
+            path = u.path.strip('/').removesuffix('.git')
+            if u.scheme not in ('https', 'http', 'ssh') or not host or not path or '..' in path.split('/'):
+                return {}
+            base = 'https://' + host + '/' + quote(path, safe='/')
+            if host == 'github.com':
+                links = {'url': base + '/commit/' + sha, 'source_url_template': base + '/blob/{revision}/{path}'}
+                pr = re.search(r'\(#(\d+)\)\s*$', subject)
+                if pr:
+                    links['pull_request_url'] = base + '/pull/' + pr.group(1)
+                return links
+            if host == 'gitlab.com':
+                return {'url': base + '/-/commit/' + sha, 'source_url_template': base + '/-/blob/{revision}/{path}'}
+            if host == 'bitbucket.org':
+                return {'url': base + '/commits/' + sha, 'source_url_template': base + '/src/{revision}/{path}'}
+        except (ValueError, OSError, subprocess.SubprocessError):
+            pass
+        return {}
 
     @staticmethod
     def methods(source: str) -> dict[str, tuple[int, int, str]]:
@@ -56,9 +86,9 @@ class JiraCommitTraceService:
         if not self.root.is_dir():
             return {'jira': jira, 'status': 'PROJECT_UNAVAILABLE', 'commits': []}
         # Search full reachable local history; only an explicit commit-message key is a verified link.
-        log = self.git('log', '--all', '--format=%H%x09%B%x00', '--regexp-ignore-case', '--fixed-strings', '--grep', jira)
+        history = self.git('log', '--all', '--format=%H%x09%B%x00', '--regexp-ignore-case', '--fixed-strings', '--grep', jira)
         matches = []
-        for record in log.split('\x00'):
+        for record in history.split('\x00'):
             record = record.strip()
             if '\t' not in record:
                 continue
@@ -84,17 +114,21 @@ class JiraCommitTraceService:
                     if check.returncode == 0:
                         old = self.git('show', f'{parent}:{filename}')
                 diff = self.git('diff', '--unified=0', parent or '4b825dc642cb6eb9a060e54bf8d69288fbee4904', sha, '--', filename) if parent else ''
+                started = perf_counter()
+                log.warning("JIRA %s parse file=%s started", jira, filename)
                 old_methods, new_methods = self.methods(old), self.methods(new)
+                log.warning("JIRA %s parse file=%s elapsed=%.3fs", jira, filename, perf_counter()-started)
                 changed_methods = []
                 from services.agent.commit_call_path_service import tokens
                 for method in sorted(set(old_methods) | set(new_methods)):
                     before = old_methods.get(method)
                     after = new_methods.get(method)
                     if tokens(before[2] if before else '') != tokens(after[2] if after else ''):
-                        changed_methods.append({'method': method, 'change': 'MODIFIED' if before and after else ('ADDED' if after else 'REMOVED'), 'line': after[0] if after else None})
+                        changed_methods.append({'method': method, 'change': 'MODIFIED' if before and after else ('ADDED' if after else 'REMOVED'), 'line': after[0] if after else None, 'old_line': before[0] if before else None})
                 java.append({'file': filename, 'is_test': '/src/test/' in '/' + filename.replace('\\', '/'), 'changed_methods': changed_methods,
                              'diff_lines': [x for x in diff.splitlines() if x.startswith(('+', '-')) and not x.startswith(('+++', '---'))][:30]})
-            commits.append({'sha': sha, 'subject': subject, 'parent': parent, 'java_files': java, 'changed_files': changed})
+            metadata = self.git('show', '-s', '--format=%cI%x00%B', sha).partition('\x00')
+            commits.append({'committed_at': metadata[0].strip(), 'commit_message': metadata[2].strip(), 'sha': sha, 'subject': subject, 'parent': parent, 'java_files': java, 'changed_files': changed, **self.repository_links(sha, subject)})
         return {'jira': jira, 'status': 'MATCHED_COMMIT_MESSAGE' if commits else 'NO_EXPLICIT_COMMIT_LINK', 'commits': commits,
                 'link_rule': 'Exact JIRA issue key in Git commit subject or body; no inferred association', 'endpoint_proof': 'NOT_RESOLVED_BY_GIT_DIFF'}
 

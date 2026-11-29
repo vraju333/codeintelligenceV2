@@ -103,9 +103,10 @@ def _summary(report: dict, *, attribute: str | None = None, include_qa: bool = F
             'verification_limit': 'Method-level static call graph; field-level dataflow is not yet established'}
 
 
-def jira_impact(db, jira_keys: tuple[str, ...], *, attribute: str | None = None, include_qa: bool = False) -> dict:
-    project = str(getattr(settings, 'JAVA_PROJECT_PATH', '') or '')
-    reports = [build_report(db, jira=jira, project=project, include_jira=False) for jira in jira_keys]
+def jira_impact(db, jira_keys: tuple[str, ...], *, attribute: str | None = None, include_qa: bool = False, project_path: str | None = None, precomputed: dict | None = None) -> dict:
+    project = str(project_path or getattr(settings, 'JAVA_PROJECT_PATH', '') or '')
+    reports = [build_report(db, jira=jira, project=project, include_jira=False,
+                            **((precomputed or {}).get(jira) or {})) for jira in jira_keys]
     entries = [_summary(report, attribute=attribute, include_qa=include_qa) for report in reports]
     return {'status': 'FOUND' if any(e['matched_change'] for e in entries) else 'NOT_VERIFIED',
             'source': 'SDLC_HISTORICAL_VERIFIED_EVIDENCE',
