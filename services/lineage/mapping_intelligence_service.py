@@ -278,6 +278,7 @@ class MappingIntelligenceService:
             result = KnowledgeIngestionService().ingest(
                 db, source_type="MAPPING", title=document.title, content="\n".join(lines),
                 source_ref=document.source_ref or document.filename,
+                project_path=document.project_path,
                 metadata={"mapping_document_id": document.id, "filename": document.filename, "document_version": document.document_version},
             )
             return {"status": "INDEXED", "knowledge_document_id": (result.get("document") or {}).get("id")}

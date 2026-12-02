@@ -4,3 +4,12 @@ __pycache__/
 .idea/
 .env
 .env
+regression_reports
+regression_reports/
+rag_indexes/
+*.faiss
+index.pkl
+
+# Python cache
+__pycache__/
+*.pyc

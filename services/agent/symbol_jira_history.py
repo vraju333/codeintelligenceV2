@@ -94,6 +94,7 @@ def answer(db, query, project):
         return finish('PROJECT_UNAVAILABLE', 'Select an accessible local Git repository.')
     import sqlite3
     from services.agent.history_index import location, refs
+    from services.agent.compact_history_index import selected_location, compact_location, matching_rows
     name = symbol.rsplit('.',1)[-1]
     parts = symbol.split('.')
     qualified = len(parts) > 1
@@ -108,14 +109,17 @@ def answer(db, query, project):
     prefixes = {key.rsplit('-',1)[0] for key in rows}
     def issue_keys(subject):
         return list(dict.fromkeys(k for k in re.findall(r'\b[A-Z][A-Z0-9_]*-\d+\b', subject) if k.split('-')[0] != 'KIP' and (not prefixes or k.rsplit('-',1)[0] in prefixes)))
-    target = location(project)
+    target = selected_location(project)
+    result['history_index_provider'] = 'compact-v1' if target == compact_location(project) else 'legacy'
     if not target.exists():
-        return finish('SEARCH_INCOMPLETE', 'Historical index missing. Run python -m services.agent.history_index "'+str(project)+'" first.')
+        return finish('SEARCH_INCOMPLETE', 'Historical index missing. Click Sync Project to build the selected index.')
     try:
         with sqlite3.connect(target.as_uri()+'?mode=ro', uri=True, timeout=2) as index:
             meta = dict(index.execute('SELECT key,value FROM meta'))
+            if (meta.get('format') == 'compact-v1') != (result['history_index_provider'] == 'compact-v1'):
+                return finish('SEARCH_INCOMPLETE', 'Historical index format mismatch. Click Sync Project.')
             if meta.get('complete') != '1' or meta.get('refs') != refs(project):
-                return finish('SEARCH_INCOMPLETE', 'Historical index incomplete or stale; rerun the index builder.')
+                return finish('SEARCH_INCOMPLETE', 'Historical index incomplete or stale; click Sync Project.')
             # Rank production evidence before applying the commit cap. Existing index is read-only.
             exact = re.compile(r'(?<![\w$])'+re.escape(name)+r'(?![\w$])')
             class_query = bool(re.search(r'\bclass\s+[`"\']?'+re.escape(symbol)+r'\b|'+re.escape(symbol)+r'[`"\']?\s+class\b', query, re.I))
@@ -142,7 +146,7 @@ def answer(db, query, project):
                     return 'PRODUCTION_SYMBOL_REFERENCE'
                 return None
             candidates = {}
-            for sha, subject, path, hunk, line in index.execute("SELECT c.sha,c.subject,e.path,e.hunk,e.line FROM tokens t JOIN evidence e ON e.id=t.evidence_id JOIN commits c ON c.sha=e.sha WHERE t.token=? AND c.reachable=1 ORDER BY c.rowid", (owner if qualified else name,)):
+            for sha, subject, path, hunk, line in matching_rows(index, owner if qualified else name):
                 if not issue_keys(subject): continue
                 kind = classify(path, line, hunk)
                 if not kind: continue

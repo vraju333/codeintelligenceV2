@@ -167,3 +167,69 @@ def select_project(request: ProjectPathRequest):
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+# Local backend job registry; independent of the selected global workspace.
+import threading
+import sqlite3
+from services.agent import compact_history_index as compact_history
+from services.agent import history_index as legacy_history
+
+_history_lock = threading.Lock()
+_history_jobs = {}
+
+
+def _history_project(project_path):
+    project = Path(project_path).expanduser().resolve()
+    if not any(Path(item['path']).expanduser().resolve() == project
+               for item in service.list_projects().get('projects', [])):
+        raise HTTPException(404, 'Project is not registered')
+    return project
+
+
+def _history_worker(project, target, provider):
+    key = str(target)
+    try:
+        if legacy_history.git(project, 'rev-parse', '--is-inside-work-tree').strip() != 'true':
+            raise RuntimeError('Project is not a Git working tree')
+        snapshot = legacy_history.refs(project)
+        current = False
+        if target.exists():
+            with sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=5) as db:
+                meta = dict(db.execute('SELECT key,value FROM meta'))
+            current = (meta.get('complete') == '1' and meta.get('refs') == snapshot
+                       and (meta.get('format') == 'compact-v1') == (provider == 'compact-v1'))
+        if not current:
+            (compact_history.build if provider == 'compact-v1' else legacy_history.build)(project)
+        with sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=5) as db:
+            meta = dict(db.execute('SELECT key,value FROM meta'))
+        if (meta.get('complete') != '1' or meta.get('refs') != legacy_history.refs(project)
+                or (meta.get('format') == 'compact-v1') != (provider == 'compact-v1')):
+            raise RuntimeError('Index verification failed; sync again')
+        result = dict(status='READY', provider=provider, reused=current, bytes=target.stat().st_size)
+    except Exception as exc:
+        result = dict(status='FAILED', provider=provider, error=str(exc))
+    with _history_lock:
+        _history_jobs[key] = result
+
+
+@router.post('/history-sync')
+def start_history_sync(request: ProjectPathRequest):
+    project = _history_project(request.project_path)
+    target = compact_history.selected_location(project)
+    provider = 'compact-v1' if target == compact_history.compact_location(project) else 'legacy'
+    key = str(target)
+    with _history_lock:
+        if _history_jobs.get(key, {}).get('status') == 'RUNNING':
+            return dict(_history_jobs[key])
+        _history_jobs[key] = dict(status='RUNNING', provider=provider)
+        threading.Thread(target=_history_worker, args=(project, target, provider), daemon=True).start()
+        return dict(_history_jobs[key])
+
+
+@router.get('/history-sync')
+def history_sync_status(project_path: str):
+    project = _history_project(project_path)
+    target = compact_history.selected_location(project)
+    with _history_lock:
+        return dict(_history_jobs.get(str(target), {'status': 'NOT_STARTED'}))

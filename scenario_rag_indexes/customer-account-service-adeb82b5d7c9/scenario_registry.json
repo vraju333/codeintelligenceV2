@@ -1,0 +1,132 @@
+[
+  {
+    "document_id": "scenario:14",
+    "scenario_id": 14,
+    "scenario_code": "GET_DATA_API_CUSTOMERS",
+    "title": "GET_DATA_API_CUSTOMERS \u00b7 Operation",
+    "text": "Operation scenario GET_DATA_API_CUSTOMERS\nGet Data\nAuto-discovered operation scenario for GET /api/customers.\nEndpoint GET /api/customers",
+    "metadata": {
+      "scenario_id": 14,
+      "scenario_code": "GET_DATA_API_CUSTOMERS",
+      "scenario_name": "Get Data",
+      "http_method": "GET",
+      "endpoint": "/api/customers",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:15",
+    "scenario_id": 15,
+    "scenario_code": "CREATE_DATA_API_CUSTOMERS",
+    "title": "CREATE_DATA_API_CUSTOMERS \u00b7 Operation",
+    "text": "Operation scenario CREATE_DATA_API_CUSTOMERS\nCreate Data\nAuto-discovered operation scenario for POST /api/customers.\nEndpoint POST /api/customers",
+    "metadata": {
+      "scenario_id": 15,
+      "scenario_code": "CREATE_DATA_API_CUSTOMERS",
+      "scenario_name": "Create Data",
+      "http_method": "POST",
+      "endpoint": "/api/customers",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:15:release:3",
+    "scenario_id": 15,
+    "scenario_code": "CREATE_DATA_API_CUSTOMERS",
+    "title": "CREATE_DATA_API_CUSTOMERS \u00b7 October 2026 V1",
+    "text": "Release baseline for CREATE_DATA_API_CUSTOMERS\nEndpoint POST /api/customers\nRelease October 2026 V1\nCode baseline V1\nTest baselines\nJIRAs",
+    "metadata": {
+      "scenario_id": 15,
+      "scenario_code": "CREATE_DATA_API_CUSTOMERS",
+      "scenario_name": "Create Data",
+      "http_method": "POST",
+      "endpoint": "/api/customers",
+      "scenario_jira_id": null,
+      "document_type": "release",
+      "release_name": "October 2026",
+      "release_version": 1,
+      "code_baseline_version": 1,
+      "is_active": true,
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:16",
+    "scenario_id": 16,
+    "scenario_code": "DELETE_DATA_API_CUSTOMERS_CUSTOMERID",
+    "title": "DELETE_DATA_API_CUSTOMERS_CUSTOMERID \u00b7 Operation",
+    "text": "Operation scenario DELETE_DATA_API_CUSTOMERS_CUSTOMERID\nDelete Data\nAuto-discovered operation scenario for DELETE /api/customers/{customerId}.\nEndpoint DELETE /api/customers/{customerId}",
+    "metadata": {
+      "scenario_id": 16,
+      "scenario_code": "DELETE_DATA_API_CUSTOMERS_CUSTOMERID",
+      "scenario_name": "Delete Data",
+      "http_method": "DELETE",
+      "endpoint": "/api/customers/{customerId}",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:17",
+    "scenario_id": 17,
+    "scenario_code": "GET_DATA_API_CUSTOMERS_CUSTOMERID",
+    "title": "GET_DATA_API_CUSTOMERS_CUSTOMERID \u00b7 Operation",
+    "text": "Operation scenario GET_DATA_API_CUSTOMERS_CUSTOMERID\nGet Data\nAuto-discovered operation scenario for GET /api/customers/{customerId}.\nEndpoint GET /api/customers/{customerId}",
+    "metadata": {
+      "scenario_id": 17,
+      "scenario_code": "GET_DATA_API_CUSTOMERS_CUSTOMERID",
+      "scenario_name": "Get Data",
+      "http_method": "GET",
+      "endpoint": "/api/customers/{customerId}",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:18",
+    "scenario_id": 18,
+    "scenario_code": "UPDATE_DATA_API_CUSTOMERS_CUSTOMERID",
+    "title": "UPDATE_DATA_API_CUSTOMERS_CUSTOMERID \u00b7 Operation",
+    "text": "Operation scenario UPDATE_DATA_API_CUSTOMERS_CUSTOMERID\nUpdate Data\nAuto-discovered operation scenario for PUT /api/customers/{customerId}.\nEndpoint PUT /api/customers/{customerId}",
+    "metadata": {
+      "scenario_id": 18,
+      "scenario_code": "UPDATE_DATA_API_CUSTOMERS_CUSTOMERID",
+      "scenario_name": "Update Data",
+      "http_method": "PUT",
+      "endpoint": "/api/customers/{customerId}",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  },
+  {
+    "document_id": "scenario:19",
+    "scenario_id": 19,
+    "scenario_code": "PATCH_DATA_API_CUSTOMERS_CUSTOMERID_ACCOUNT_TYPE",
+    "title": "PATCH_DATA_API_CUSTOMERS_CUSTOMERID_ACCOUNT_TYPE \u00b7 Operation",
+    "text": "Operation scenario PATCH_DATA_API_CUSTOMERS_CUSTOMERID_ACCOUNT_TYPE\nPatch Data\nAuto-discovered operation scenario for PATCH /api/customers/{customerId}/account-type.\nEndpoint PATCH /api/customers/{customerId}/account-type",
+    "metadata": {
+      "scenario_id": 19,
+      "scenario_code": "PATCH_DATA_API_CUSTOMERS_CUSTOMERID_ACCOUNT_TYPE",
+      "scenario_name": "Patch Data",
+      "http_method": "PATCH",
+      "endpoint": "/api/customers/{customerId}/account-type",
+      "scenario_jira_id": null,
+      "document_type": "scenario",
+      "jira_ids": [],
+      "test_baselines": []
+    }
+  }
+]

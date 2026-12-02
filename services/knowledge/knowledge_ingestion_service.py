@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import threading
+from sqlalchemy import create_engine
+from services.retrieval.vector_store import (PgVectorStore, FaissVectorStore, VectorDocument, FallbackVectorSearch, StaleIndexError)
 import json
 import re
 from pathlib import Path
@@ -32,6 +36,9 @@ class KnowledgeIngestionService:
         self.index_root = Path("knowledge_rag_indexes")
         self._vectors: dict[str, FAISS] = {}
         self.entity_extractor = CommonKnowledgeEntityExtractor()
+        self._pg_engine = None
+        self._snapshots = {}
+        self._lock = threading.RLock()
 
     def _project_path(self) -> str:
         value = (
@@ -70,6 +77,18 @@ class KnowledgeIngestionService:
         combined_metadata = dict(metadata or {})
         combined_metadata["extracted"] = extracted
 
+        if source_ref:
+            existing = (db.query(KnowledgeDocument)
+                        .filter_by(project_path=project_path, source_type=source_type,
+                                   source_ref=source_ref, content=content, status="ACTIVE")
+                        .order_by(KnowledgeDocument.id.desc()).first())
+            if existing is not None:
+                # Preserve distinct metadata/version lineage rather than overwriting it.
+                if self._decode_entities(existing.metadata_json) == combined_metadata:
+                    return {"status": "INGESTED", "document": self._row(existing),
+                            "extracted": extracted, "rag": self.rebuild_rag(db, project_path),
+                            "neo4j": self._sync_document_to_neo4j(existing, extracted), "reused": True}
+
         row = KnowledgeDocument(
             source_type=source_type,
             title=title,
@@ -83,7 +102,7 @@ class KnowledgeIngestionService:
         db.commit()
         db.refresh(row)
 
-        rag = self.rebuild_rag(db)
+        rag = self.rebuild_rag(db, project_path)
         graph = self._sync_document_to_neo4j(row, extracted)
         return {
             "status": "INGESTED",
@@ -104,14 +123,15 @@ class KnowledgeIngestionService:
         )
         return {"project_path": project_path, "documents": [self._row(x) for x in rows]}
 
-    def rebuild_rag(self, db: Session) -> dict:
-        project_path = self._project_path()
+    def rebuild_rag(self, db: Session, project_path: str | None = None) -> dict:
+        project_path = project_path or self._project_path()
         rows = (
             db.query(KnowledgeDocument)
             .filter(KnowledgeDocument.project_path == project_path)
             .filter(KnowledgeDocument.status == "ACTIVE")
             .all()
         )
+        # Refresh extraction only on explicit rebuild, not on search.
         docs: list[Document] = []
         # Rebuild is also the migration path when extraction rules improve.
         # Re-extract canonical entities from the stored source text, persist the
@@ -126,9 +146,96 @@ class KnowledgeIngestionService:
             row.metadata_json = json.dumps(metadata, ensure_ascii=False)
             self._sync_document_to_neo4j(row, extracted)
 
-            chunks = self.splitter.split_text(row.content)
+        # Persist refreshed extraction metadata as one transaction.
+        db.commit()
+
+        docs = self._chunks(rows)
+        if self._use_pgvector():
+            with self._lock:
+                revision = self._revision(docs)
+                self._sync_vectors(project_path, revision, docs)
+            return {"status": "INDEXED" if docs else "EMPTY", "documents": len(rows), "chunks": len(docs), "vector_provider": "pgvector"}
+
+        key = self._project_key(project_path)
+        folder = self.index_root / key
+        if not docs:
+            self._vectors.pop(project_path, None)
+            for name in ("index.faiss", "index.pkl"):
+                (folder / name).unlink(missing_ok=True)
+            return {"status": "EMPTY", "documents": 0, "chunks": 0}
+
+        vector = FAISS.from_documents(docs, self.embeddings)
+        self._vectors[project_path] = vector
+        folder.mkdir(parents=True, exist_ok=True)
+        vector.save_local(str(folder))
+        return {"status": "INDEXED", "documents": len(rows), "chunks": len(docs)}
+
+    def search(self, db: Session, query: str, top_k: int = 5, project_path: str | None = None) -> dict:
+        query = str(query or "").strip()
+        if not query:
+            raise ValueError("query is required")
+        project_path = project_path or self._project_path()
+        if self._use_pgvector():
+            return self._search_pg(db, query, top_k, project_path)
+        vector = self._vectors.get(project_path)
+        if vector is None:
+            vector = self._load_vector(project_path)
+        if vector is None:
+            self.rebuild_rag(db, project_path)
+            vector = self._vectors.get(project_path)
+        if vector is None:
+            return {"query": query, "results": [], "total_matches": 0, "vector_provider": "faiss"}
+
+        pairs = vector.similarity_search_with_score(query, k=max(1, min(int(top_k), 10)))
+        result = self._format_results(query, project_path, pairs)
+        result["vector_provider"] = "faiss"
+        return result
+
+    def _format_results(self, query, project_path, pairs):
+        results = []
+        for doc, distance in pairs:
+            if str(doc.metadata.get("project_path") or "").casefold() != project_path.casefold():
+                continue
+            results.append({
+                "knowledge_document_id": doc.metadata.get("knowledge_document_id"),
+                "chunk_id": doc.metadata.get("chunk_id"),
+                "chunk_index": doc.metadata.get("chunk_index", doc.metadata.get("chunk")),
+                "total_chunks": doc.metadata.get("total_chunks"),
+                "title": doc.metadata.get("title"),
+                "source_type": doc.metadata.get("source_type"),
+                "source_ref": doc.metadata.get("source_ref"),
+                "project_path": doc.metadata.get("project_path"),
+                "entities": self._decode_entities(doc.metadata.get("entities_json")),
+                "text": doc.page_content,
+                "distance": float(distance),
+            })
+        return {"query": query, "results": results, "total_matches": len(results)}
+
+    @staticmethod
+    def _use_pgvector():
+        return os.getenv("CI_KNOWLEDGE_VECTOR_PROVIDER", "pgvector").lower() == "pgvector"
+
+    def _chunks(self, rows):
+        docs = []
+        seen = set()
+        for row in sorted(rows, key=lambda row: row.id, reverse=True):
+            content = row.content
+            if row.source_type == "MAPPING":
+                version = re.search(r"(?:^|[_-])V(\d+(?:\.\d+)*)(?=\.|$|[_-])", row.title, re.I)
+                if version:
+                    content = re.sub(r"(?m)^Version: unspecified$", "Version: V" + version.group(1), content)
+                # Each mapping row is an independent retrieval unit.
+                lines = [line for line in content.splitlines() if re.match(r"^Sheet .+, row \d+:", line)]
+                header = "\n".join(line for line in content.splitlines() if line.startswith(("Mapping document:", "Version:")))
+                chunks = [header + "\n" + line for line in lines] if lines else self.splitter.split_text(content)
+            else:
+                chunks = self.splitter.split_text(content)
             total_chunks = len(chunks)
             for i, chunk in enumerate(chunks):
+                key = (row.project_path, row.source_type, (row.source_ref or str(row.id)).replace("\\", "/").casefold(), chunk)
+                if key in seen:
+                    continue
+                seen.add(key)
                 chunk_id = f"knowledge:{row.id}:chunk:{i}"
                 docs.append(Document(
                     page_content=f"{row.title}\n{chunk}",
@@ -149,56 +256,67 @@ class KnowledgeIngestionService:
                     },
                 ))
 
-        # Persist refreshed extraction metadata as one transaction.
-        db.commit()
+        return docs
 
-        key = self._project_key(project_path)
-        folder = self.index_root / key
-        if not docs:
-            self._vectors.pop(project_path, None)
-            return {"status": "EMPTY", "documents": 0, "chunks": 0}
+    @staticmethod
+    def _revision(docs):
+        payload = ["all-MiniLM-L6-v2", "mapping-row-v2", 900, 120,
+                   [(d.page_content, d.metadata) for d in docs]]
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
-        vector = FAISS.from_documents(docs, self.embeddings)
-        self._vectors[project_path] = vector
-        folder.mkdir(parents=True, exist_ok=True)
-        vector.save_local(str(folder))
-        return {"status": "INDEXED", "documents": len(rows), "chunks": len(docs)}
+    def _primary(self, project_path):
+        if self._pg_engine is None:
+            url = settings.POSTGRES_DATABASE_URL
+            if not url:
+                raise ValueError("PostgreSQL URL required for knowledge pgvector")
+            self._pg_engine = create_engine(url, pool_pre_ping=True)
+        return PgVectorStore(self._pg_engine, "knowledge_ingestion", project_path)
 
-    def search(self, db: Session, query: str, top_k: int = 5, project_path: str | None = None) -> dict:
-        query = str(query or "").strip()
-        if not query:
-            raise ValueError("query is required")
-        project_path = project_path or self._project_path()
-        vector = self._vectors.get(project_path)
-        if vector is None:
-            vector = self._load_vector(project_path)
-        if vector is None:
-            # Never rebuild a different project index as a side effect of search.
-            if project_path == self._project_path():
-                self.rebuild_rag(db)
-                vector = self._vectors.get(project_path)
-        if vector is None:
-            return {"query": query, "results": [], "total_matches": 0}
+    def _sync_vectors(self, project_path, revision, docs):
+        primary = self._primary(project_path)
+        primary.ensure_schema()
+        embeddings = self.embeddings.embed_documents([d.page_content for d in docs]) if docs else []
+        if len(embeddings) != len(docs):
+            raise ValueError("Embedding count mismatch")
+        records = [VectorDocument(d.metadata["chunk_id"], d.page_content, d.metadata, v)
+                   for d, v in zip(docs, embeddings)]
+        fallback = FaissVectorStore("knowledge_ingestion", project_path)
+        fallback.replace(records, revision)
+        primary.replace(records, revision)
+        self._snapshots[project_path] = (revision, fallback)
+        return primary, fallback
 
-        pairs = vector.similarity_search_with_score(query, k=max(1, min(int(top_k), 10)))
-        results = []
-        for doc, distance in pairs:
-            if str(doc.metadata.get("project_path") or "").casefold() != project_path.casefold():
-                continue
-            results.append({
-                "knowledge_document_id": doc.metadata.get("knowledge_document_id"),
-                "chunk_id": doc.metadata.get("chunk_id"),
-                "chunk_index": doc.metadata.get("chunk_index", doc.metadata.get("chunk")),
-                "total_chunks": doc.metadata.get("total_chunks"),
-                "title": doc.metadata.get("title"),
-                "source_type": doc.metadata.get("source_type"),
-                "source_ref": doc.metadata.get("source_ref"),
-                "project_path": doc.metadata.get("project_path"),
-                "entities": self._decode_entities(doc.metadata.get("entities_json")),
-                "text": doc.page_content,
-                "distance": float(distance),
-            })
-        return {"query": query, "results": results, "total_matches": len(results)}
+    def _search_pg(self, db, query, top_k, project_path):
+        with self._lock:
+            rows = (db.query(KnowledgeDocument)
+                    .filter(KnowledgeDocument.project_path == project_path)
+                    .filter(KnowledgeDocument.status == "ACTIVE").all())
+            docs = self._chunks(rows)
+            revision = self._revision(docs)
+            snapshot = self._snapshots.get(project_path)
+            if snapshot is None or snapshot[0] != revision:
+                primary, fallback = self._sync_vectors(project_path, revision, docs)
+            else:
+                primary, fallback = self._primary(project_path), snapshot[1]
+            embedding = self.embeddings.embed_query(query)
+            k = max(1, min(int(top_k), 10))
+            identifiers = {x.casefold() for x in re.findall(r"[A-Za-z_][\w]*\.[A-Za-z_][\w]*|/[A-Za-z_][\w/]*", query)}
+            def exact_mapping(doc):
+                if doc.metadata.get("source_type") != "MAPPING":
+                    return False
+                return any(token.casefold() in identifiers for token in re.findall(r"[A-Za-z_][\w]*\.[A-Za-z_][\w]*|/[A-Za-z_][\w/]*", doc.page_content.split("; mapping=", 1)[0]))
+            candidate_k = len(docs) if identifiers and any(exact_mapping(d) for d in docs) else k
+            candidate_k = max(k, candidate_k)
+            try:
+                hits, provider = FallbackVectorSearch(primary, fallback).search(embedding, candidate_k, revision)
+            except StaleIndexError:
+                primary, fallback = self._sync_vectors(project_path, revision, docs)
+                hits, provider = FallbackVectorSearch(primary, fallback).search(embedding, candidate_k, revision)
+            pairs = [(Document(page_content=h.content, metadata=h.metadata), h.score) for h in hits]
+            pairs.sort(key=lambda pair: (not exact_mapping(pair[0]), pair[1]))
+            result = self._format_results(query, project_path, pairs[:k])
+            result["vector_provider"] = provider
+            return result
 
     def _load_vector(self, project_path: str):
         folder = self.index_root / self._project_key(project_path)

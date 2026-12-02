@@ -1,243 +1,278 @@
 import hashlib
 import json
+import logging
+import time
 import re
 from pathlib import Path
+from threading import RLock, Thread
+from functools import lru_cache
 
 from langchain_core.documents import Document
-from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
-
+from sqlalchemy import create_engine, text
+from sqlalchemy.pool import NullPool
 from config import settings
+from services.retrieval.vector_store import PgVectorStore, VectorDocument, VectorHit, StaleIndexError, vector_literal
+
+
+@lru_cache(maxsize=1)
+def _engine():
+    return create_engine(settings.POSTGRES_DATABASE_URL, poolclass=NullPool)
+
+
+_lock = RLock()
+_jobs = {}
+_project_locks = {}
+_model_lock = RLock()
+log = logging.getLogger("uvicorn.error")
+
+class SourceIndexNotReady(RuntimeError):
+    pass
 
 
 class RagService:
-
     def __init__(self):
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
-
+        self.embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
         self.splitter = RecursiveCharacterTextSplitter.from_language(
-            language=Language.JAVA,
-            chunk_size=1200,
-            chunk_overlap=150
+            language=Language.JAVA, chunk_size=1200, chunk_overlap=150)
+
+    def _store(self, root):
+        import os
+        return PgVectorStore(_engine(), "source_code", os.path.normcase(str(root)).replace("\\", "/"))
+
+    def _revision(self, fingerprint):
+        return hashlib.sha256(("java-method-v1:all-MiniLM-L6-v2:1200:150:" + fingerprint).encode()).hexdigest()
+
+    def index_project(self, force=False, project_path=None):
+        root = self._project_root(project_path)
+        with _lock:
+            lock = _project_locks.setdefault(self._store(root).scope['project'], RLock())
+        with lock:
+            return self._index(root, force)[0]
+
+    def start_index(self, project_path=None):
+        root = self._project_root(project_path)
+        key = self._store(root).scope['project']
+        with _lock:
+            if _jobs.get(key, {}).get('status') == 'RUNNING':
+                return dict(_jobs[key])
+            _jobs[key] = dict(status='RUNNING', stage='queued', started=time.time())
+            Thread(target=self._worker, args=(root,key), daemon=True).start()
+            return dict(_jobs[key])
+
+    def _worker(self, root, key):
+        try:
+            result = self.index_project(project_path=str(root))
+            result = dict(result, status='READY', index_status=result['status'])
+        except Exception as exc:
+            log.exception('Source indexing failed: %s', root)
+            result = dict(status='FAILED', error=str(exc))
+        with _lock:
+            _jobs[key].update(result)
+
+    def index_status(self, project_path=None):
+        root = self._project_root(project_path)
+        with _lock:
+            result = dict(_jobs.get(self._store(root).scope['project'], {'status':'NOT_STARTED'}))
+        if 'started' in result:
+            result['elapsed_seconds'] = round(time.time()-result['started'],1)
+        return result
+
+    def _progress(self, root, **values):
+        key = self._store(root).scope['project']
+        with _lock:
+            if key in _jobs:
+                _jobs[key].update(values)
+        log.info('Source index %s: %s', root.name, values)
+
+    def _file_documents(self, root, java_file, project_key):
+        documents = []
+        content = java_file.read_text(
+            encoding="utf-8",
+            errors="ignore"
         )
 
-        # Keep one RAG index per Java project.  This prevents a project switch
-        # from accidentally reusing another project's FAISS files.
-        self.index_root = Path("rag_indexes")
-        self.index_root.mkdir(parents=True, exist_ok=True)
+        class_name = self._extract_class_name(content)
+        package_name = self._extract_package(content)
+        methods = self._extract_methods(content)
 
-        self.vector_store: FAISS | None = None
-        self.current_project_key: str | None = None
-        self.current_index_path: Path | None = None
+        common_metadata = {
+            "file_name": java_file.name,
+            "file_path": str(java_file.resolve()),
+            "relative_path": str(java_file.relative_to(root)),
+            "package_name": package_name,
+            "class_name": class_name,
+            "language": "java",
+            "project_key": project_key,
+            "project_path": str(root.resolve())
+        }
 
-        self._load_current_project_index_if_valid()
-
-    def index_project(self, force: bool = False) -> dict:
-        root = self._project_root()
-        java_files = sorted(root.rglob("*.java"))
-
-        project_key = self._project_key(root)
-        index_path = self.index_root / project_key
-        manifest_path = index_path / "manifest.json"
-        fingerprint = self._project_fingerprint(root, java_files)
-
-        existing_manifest = self._read_manifest(manifest_path)
-        index_exists = self._index_files_exist(index_path)
-
-        # If exactly the same source is already indexed, simply load/reuse it.
-        if (
-            not force
-            and index_exists
-            and existing_manifest
-            and existing_manifest.get("project_path") == str(root.resolve())
-            and existing_manifest.get("fingerprint") == fingerprint
-        ):
-            self._load_index(index_path, project_key)
-            return self._result_from_manifest(
-                existing_manifest,
-                status="reused",
-                message="Project source is unchanged; existing project-specific RAG index reused."
-            )
-
-        # If an index exists for this project but the source fingerprint changed,
-        # rebuild it in place.  Otherwise this is the first index for the project.
-        status = "updated" if index_exists or existing_manifest else "created"
-
-        documents: list[Document] = []
-
-        for java_file in java_files:
-            content = java_file.read_text(
-                encoding="utf-8",
-                errors="ignore"
-            )
-
-            class_name = self._extract_class_name(content)
-            package_name = self._extract_package(content)
-            methods = self._extract_methods(content)
-
-            common_metadata = {
-                "file_name": java_file.name,
-                "file_path": str(java_file.resolve()),
-                "relative_path": str(java_file.relative_to(root)),
-                "package_name": package_name,
-                "class_name": class_name,
-                "language": "java",
-                "project_key": project_key,
-                "project_path": str(root.resolve())
-            }
-
-            if methods:
-                for method_name, method_content in methods:
-                    documents.append(
-                        Document(
-                            page_content=method_content,
-                            metadata={
-                                **common_metadata,
-                                "method_name": method_name,
-                                "chunk_type": "method"
-                            }
-                        )
-                    )
-            else:
+        if methods:
+            for method_name, method_content in methods:
                 documents.append(
                     Document(
-                        page_content=content,
+                        page_content=method_content,
                         metadata={
                             **common_metadata,
-                            "method_name": None,
-                            "chunk_type": "class"
+                            "method_name": method_name,
+                            "chunk_type": "method"
                         }
                     )
                 )
-
-        if not documents:
-            self.vector_store = None
-            raise RuntimeError(
-                f"No Java source documents were found under: {root}"
+        else:
+            documents.append(
+                Document(
+                    page_content=content,
+                    metadata={
+                        **common_metadata,
+                        "method_name": None,
+                        "chunk_type": "class"
+                    }
+                )
             )
 
-        chunks = self.splitter.split_documents(documents)
+        return documents
 
-        self.vector_store = FAISS.from_documents(
-            documents=chunks,
-            embedding=self.embeddings
-        )
-
-        index_path.mkdir(parents=True, exist_ok=True)
-        self.vector_store.save_local(str(index_path))
-
-        manifest = {
-            "project_key": project_key,
-            "project_name": root.name,
-            "project_path": str(root.resolve()),
-            "fingerprint": fingerprint,
-            "java_files": len(java_files),
-            "documents": len(documents),
-            "chunks": len(chunks)
-        }
-        manifest_path.write_text(
-            json.dumps(manifest, indent=2),
-            encoding="utf-8"
-        )
-
-        self.current_project_key = project_key
-        self.current_index_path = index_path
-
-        return {
-            **manifest,
-            "index_path": str(index_path),
-            "status": status,
-            "message": (
-                "Existing index updated because Java source changed."
-                if status == "updated"
-                else "New project-specific RAG index created."
-            )
-        }
-
-    def search(
-        self,
-        query: str,
-        top_k: int = 5
-    ) -> list[dict]:
-        # Protect against a stale in-memory vector store if JAVA_PROJECT_PATH
-        # points at a different project on a newly started process/configuration.
-        expected_key = self._project_key(self._project_root())
-        if self.current_project_key != expected_key:
-            self.index_project()
-
-        if self.vector_store is None:
-            raise RuntimeError(
-                "RAG index does not exist. Call /api/rag/index first."
-            )
-
-        matches = self.vector_store.similarity_search_with_score(
-            query=query,
-            k=top_k
-        )
-
-        results = []
-
-        for document, score in matches:
-            results.append(
-                {
-                    "file_name": document.metadata.get("file_name"),
-                    "class_name": document.metadata.get("class_name"),
-                    "method_name": document.metadata.get("method_name"),
-                    "chunk_type": document.metadata.get("chunk_type"),
-                    "file_path": document.metadata.get("file_path"),
-                    "project_key": document.metadata.get("project_key"),
-                    "similarity_score": float(score),
-                    "content": document.page_content
-                }
-            )
-
-        return results
-
-    def _load_current_project_index_if_valid(self):
-        try:
-            root = self._project_root()
-        except RuntimeError:
-            self.vector_store = None
-            return
-
-        java_files = sorted(root.rglob("*.java"))
+    def _index(self, root, force=False):
+        java_files = sorted(root.rglob('*.java'))
         project_key = self._project_key(root)
-        index_path = self.index_root / project_key
-        manifest = self._read_manifest(index_path / "manifest.json")
-
-        if not manifest or not self._index_files_exist(index_path):
-            self.vector_store = None
-            return
-
+        self._progress(root, stage='fingerprinting', total_files=len(java_files))
         fingerprint = self._project_fingerprint(root, java_files)
-        if (
-            manifest.get("project_path") != str(root.resolve())
-            or manifest.get("fingerprint") != fingerprint
-        ):
-            self.vector_store = None
-            return
+        revision = self._revision(fingerprint)
+        store = self._store(root)
+        store.ensure_schema()
+        with store.engine.begin() as conn:
+            actual = conn.execute(text("SELECT revision FROM ci_vector_collections WHERE collection=:collection AND project=:project"), store.scope).scalar_one_or_none()
+            manifest = conn.execute(text("SELECT metadata->'source_manifest' FROM ci_vector_documents WHERE collection=:collection AND project=:project AND document_id='source:0'"), store.scope).scalar_one_or_none()
+        if actual == revision and manifest is not None and not force:
+            return dict(manifest,status='reused'), revision
+        # Stage in a connection-local temporary table; publish only after success.
+        insert = text("INSERT INTO ci_source_stage VALUES (:id,:content,CAST(:metadata AS jsonb),CAST(:embedding AS vector))")
+        count = docs_count = reused = 0
+        with store.engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {'key':'source_code:'+store.scope['project']})
+            conn.exec_driver_sql("CREATE TEMP TABLE ci_source_stage (document_id text PRIMARY KEY, content text, metadata jsonb, embedding vector(384)) ON COMMIT DROP")
+            if actual and not force:
+                conn.exec_driver_sql("CREATE TEMP TABLE ci_source_cache ON COMMIT DROP AS SELECT md5(content) AS digest, content, embedding FROM ci_vector_documents WHERE false")
+                conn.execute(text("INSERT INTO ci_source_cache SELECT md5(content),content,embedding FROM ci_vector_documents WHERE collection=:collection AND project=:project"),store.scope)
+                conn.exec_driver_sql("CREATE INDEX ON ci_source_cache(digest)")
+            for n, file in enumerate(java_files,1):
+                documents = self._file_documents(root,file,project_key)
+                docs_count += len(documents)
+                chunks = self.splitter.split_documents(documents)
+                for start in range(0,len(chunks),128):
+                    batch = chunks[start:start+128]
+                    # Reuse exact content embeddings from the previous published index.
+                    cached = {} if force or not actual else {r.content:r.embedding for r in conn.execute(text("SELECT DISTINCT ON (content) content, embedding::text AS embedding FROM ci_source_cache WHERE digest = ANY(:digests) AND content = ANY(:contents)"),dict(digests=[hashlib.md5(c.page_content.encode()).hexdigest() for c in batch],contents=[c.page_content for c in batch]))}
+                    missing = list(dict.fromkeys(c.page_content for c in batch if c.page_content not in cached))
+                    if missing:
+                        with _model_lock:
+                            vectors = self.embeddings.embed_documents(missing)
+                        if len(vectors)!=len(missing): raise RuntimeError('Embedding count mismatch')
+                        cached.update({c:vector_literal(v,store.dimension) for c,v in zip(missing,vectors)})
+                    reused += len(batch)-len(missing)
+                    rows=[]
+                    for c in batch:
+                        rows.append(dict(id=f'source:{count}',content=c.page_content,metadata=json.dumps(c.metadata),embedding=cached[c.page_content]))
+                        count+=1
+                    conn.execute(insert,rows)
+                if n==1 or n%25==0 or n==len(java_files):
+                    self._progress(root,stage='embedding',files_processed=n,total_files=len(java_files),chunks=count,reused_embeddings=reused)
+            if not count: raise RuntimeError('No source chunks found')
+            if self._project_fingerprint(root,sorted(root.rglob('*.java'))) != fingerprint:
+                raise RuntimeError('Source changed during indexing; retry')
+            manifest=dict(project_key=project_key,project_name=root.name,project_path=str(root),fingerprint=fingerprint,java_files=len(java_files),documents=docs_count,chunks=count,index_path='pgvector:source_code:'+project_key,vector_provider='pgvector')
+            conn.execute(text("UPDATE ci_source_stage SET metadata=metadata || CAST(:manifest AS jsonb) WHERE document_id='source:0'"),{'manifest':json.dumps({'source_manifest':manifest})})
+            self._progress(root,stage='publishing',chunks=count)
+            conn.execute(text("INSERT INTO ci_vector_collections VALUES (:collection,:project,:revision) ON CONFLICT(collection,project) DO UPDATE SET revision=EXCLUDED.revision"),dict(store.scope,revision=revision))
+            conn.execute(text("DELETE FROM ci_vector_documents WHERE collection=:collection AND project=:project"),store.scope)
+            conn.execute(text("INSERT INTO ci_vector_documents SELECT :collection,:project,document_id,content,metadata,embedding FROM ci_source_stage"),store.scope)
+        return dict(manifest,status='updated' if actual else 'created'),revision
 
-        try:
-            self._load_index(index_path, project_key)
-        except Exception:
-            self.vector_store = None
-            self.current_project_key = None
-            self.current_index_path = None
+    @staticmethod
+    def _ranking_terms(query):
+        intents = {
+            "validation": r"validat|verify|check|require|reject|assert|matcher|constraint",
+            "persistence": r"persist|repository|save|insert|database|entity|mapper",
+            "transformation": r"transform|normaliz|convert|trim|uppercase|lowercase|map",
+            "update": r"update|modify|change|replace|set",
+        }
+        aliases = {"validate": "validation", "validating": "validation", "persist": "persistence",
+                   "transform": "transformation", "normalize": "transformation", "updating": "update"}
+        words = re.findall(r"[A-Za-z_][A-Za-z_0-9]*", query)
+        active = {aliases.get(w.lower(), w.lower()) for w in words} & intents.keys()
+        terms = [w.lower() for w in words if len(w) >= 3 and
+                 aliases.get(w.lower(), w.lower()) not in active and
+                 w.lower() not in {"the", "for", "find", "show", "code", "method", "where", "how", "does", "and", "with"}]
+        return list(dict.fromkeys(terms))[:12], [intents[i] for i in sorted(active)]
 
-    def _load_index(self, index_path: Path, project_key: str):
-        self.vector_store = FAISS.load_local(
-            str(index_path),
-            self.embeddings,
-            allow_dangerous_deserialization=True
-        )
-        self.current_project_key = project_key
-        self.current_index_path = index_path
+    @staticmethod
+    def _rank_key(hit, terms, patterns):
+        name = str(hit.metadata.get("method_name") or "").lower()
+        body = hit.content.lower()
+        label = name + " " + str(hit.metadata.get("class_name") or "").lower()
+        matches = sum(t in body or t in label for t in terms)
+        exact = int(name in terms)
+        accessor = bool(re.fullmatch(r"(?:public|protected|private)\s+[\w<>\[\],.?]+\s+(?:get|set|is)\w+\s*\([^)]*\)\s*\{\s*(?:return\s+[\w.]+|(?:this\.)?\w+\s*=\s*\w+)\s*;\s*\}", hit.content.strip(), re.I))
+        intent = sum(bool(re.search(pattern, name + " " + body)) for pattern in patterns)
+        if patterns and terms:
+            return (-exact, -int(matches > 0 and intent > 0 and not accessor), -matches, hit.score, hit.id)
+        return (-exact, hit.score, hit.id)
 
-    def _project_root(self) -> Path:
-        project_path = settings.JAVA_PROJECT_PATH
+    def _hybrid_search(self, store, query, top_k, revision):
+        terms, patterns = self._ranking_terms(query)
+        with _model_lock:
+            q = vector_literal(self.embeddings.embed_query(query), store.dimension)
+        limit = max(50, top_k * 5)
+        params = dict(store.scope, q=q, k=limit)
+        # Both candidate channels share a locked collection revision.
+        base = """SELECT document_id, content, metadata,
+                    (embedding <-> CAST(:q AS vector)) ^ 2 AS score
+                    FROM ci_vector_documents WHERE collection=:collection AND project=:project"""
+        with store.engine.begin() as conn:
+            actual = conn.execute(text("SELECT revision FROM ci_vector_collections WHERE collection=:collection AND project=:project FOR SHARE"), store.scope).scalar_one_or_none()
+            if actual != revision:
+                raise StaleIndexError("Collection revision missing or stale")
+            rows = list(conn.execute(text(base + " ORDER BY score,document_id LIMIT :k"), params))
+            if terms:
+                haystack = "lower(content || ' ' || coalesce(metadata->>'method_name','') || ' ' || coalesce(metadata->>'class_name',''))"
+                predicates = []
+                for i, term in enumerate(terms):
+                    params[f"t{i}"] = term
+                    predicates.append(f"strpos({haystack}, :t{i}) > 0")
+                coverage = " + ".join(f"CASE WHEN {pred} THEN 1 ELSE 0 END" for pred in predicates)
+                priority = "0"
+                if patterns:
+                    params["intent"] = "|".join(patterns)
+                    priority = f"CASE WHEN {haystack} ~ :intent THEN 1 ELSE 0 END"
+                sql = base + " AND (" + " OR ".join(predicates) + ") ORDER BY " + priority + " DESC, (" + coverage + ") DESC, score,document_id LIMIT :k"
+                # PostgreSQL disallows a bare integer constant as an ORDER BY expression.
+                if not patterns:
+                    sql = base + " AND (" + " OR ".join(predicates) + ") ORDER BY (" + coverage + ") DESC, score,document_id LIMIT :k"
+                rows.extend(conn.execute(text(sql), params))
+        hits = {r.document_id: VectorHit(r.document_id, r.content, r.metadata, float(r.score)) for r in rows}
+        return sorted(hits.values(), key=lambda h: self._rank_key(h, terms, patterns))[:top_k]
+
+    def search(self, query, top_k=5, project_path=None):
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        root = self._project_root(project_path)
+        store = self._store(root)
+        store.ensure_schema()
+        with store.engine.begin() as conn:
+            revision = conn.execute(text("SELECT revision FROM ci_vector_collections WHERE collection=:collection AND project=:project"),store.scope).scalar_one_or_none()
+        if not revision:
+            raise SourceIndexNotReady('Source index not ready; use Sync Project or POST /api/rag/index/start')
+        matches = self._hybrid_search(store,query,top_k,revision)
+        return [dict(file_name=h.metadata.get("file_name"), class_name=h.metadata.get("class_name"),
+                     method_name=h.metadata.get("method_name"), chunk_type=h.metadata.get("chunk_type"),
+                     file_path=h.metadata.get("file_path"), project_key=h.metadata.get("project_key"),
+                     similarity_score=h.score, distance=h.score, score_type="squared_l2_distance", content=h.content, vector_provider="pgvector") for h in matches]
+
+
+    def _project_root(self, project_path=None) -> Path:
+        project_path = project_path or settings.JAVA_PROJECT_PATH
         if not project_path:
             raise RuntimeError("JAVA_PROJECT_PATH is not configured")
 
@@ -257,7 +292,7 @@ class RagService:
         # projects with the same directory name in different locations.
         safe_name = re.sub(r"[^A-Za-z0-9._-]+", "-", root.name).strip("-") or "java-project"
         path_hash = hashlib.sha1(
-            str(root.resolve()).lower().encode("utf-8")
+            str(root.resolve()).encode("utf-8")
         ).hexdigest()[:10]
         return f"{safe_name}-{path_hash}"
 
@@ -276,30 +311,6 @@ class RagService:
                 digest.update(b"<unreadable>")
             digest.update(b"\0")
         return digest.hexdigest()
-
-    def _index_files_exist(self, index_path: Path) -> bool:
-        return (
-            (index_path / "index.faiss").is_file()
-            and (index_path / "index.pkl").is_file()
-        )
-
-    def _read_manifest(self, manifest_path: Path) -> dict | None:
-        if not manifest_path.is_file():
-            return None
-        try:
-            return json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return None
-
-    def _result_from_manifest(self, manifest: dict, status: str, message: str) -> dict:
-        project_key = manifest.get("project_key")
-        index_path = self.index_root / project_key
-        return {
-            **manifest,
-            "index_path": str(index_path),
-            "status": status,
-            "message": message
-        }
 
     def _extract_package(self, content: str) -> str | None:
         match = re.search(r"package\s+([\w.]+)\s*;", content)

@@ -1059,6 +1059,37 @@ def _ask_with_presentation(payload, db):
             return fn()
         finally:
             log.warning("ASK stage=%s elapsed=%.3fs", label, perf_counter()-started)
+    # Workspace ownership remains authoritative and is never delegated to the model.
+    from services.agent.ask_intent_router import classify
+    from services.agent.symbol_jira_history import answer as symbol_history, git_only_answer
+    blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
+    if blocked is not None:
+        return blocked
+    try:
+        intent = timed("llm_intent", lambda: classify(payload.query, project_scope=payload.project_path))
+    except Exception as exc:
+        log.warning("ASK intent classification unavailable: %s", type(exc).__name__)
+        return {"status":"INTENT_UNAVAILABLE", "source":"LLM_INTENT_ROUTER", "query":payload.query,
+                "answer":"Question classification failed. Check the configured LLM and retry. No evidence search was executed."}
+    result = None
+    if intent.intent == "GIT_HISTORY":
+        result = timed("git_history", lambda: git_only_answer(payload.query, payload.project_path, intent.symbol))
+    elif intent.intent == "SYMBOL_JIRA_HISTORY":
+        canonical = f"Find historical JIRAs related to the {intent.symbol} attribute. Page {intent.page}"
+        result = timed("symbol_history", lambda: symbol_history(db, canonical, payload.project_path))
+    elif intent.intent == "JIRA_INVENTORY":
+        result = timed("jira_inventory", lambda: _project_inventory_answer(db, "List all JIRAs", payload.project_path))
+    elif intent.intent == "CLARIFY":
+        return {"status":"CLARIFICATION_REQUIRED", "source":"LLM_INTENT_ROUTER", "query":payload.query,
+                "query_dsl":intent.to_dict(), "answer":"Please specify the code attribute, method or class whose history you want."}
+    if intent.intent != "OTHER":
+        if not isinstance(result, dict):
+            return {"status":"INTENT_UNAVAILABLE", "source":"LLM_INTENT_ROUTER", "query":payload.query,
+                    "answer":"The selected evidence service did not return a result."}
+        result["query"] = payload.query
+        result["query_dsl"] = intent.to_dict()
+        result["presentation_plan"] = {"schema_version":"1.0", "planner":"LLM_INTENT_DETERMINISTIC_EVIDENCE", "primary_sections": ["JIRA"] if intent.intent == "JIRA_INVENTORY" else ["JIRA", "CODE"], "secondary_sections":[], "complete_impact":False, "evidence_preserved":True, "impact_verified":False}
+        return result
     # Authoritative read-only inventories and workspace ownership checks run
     # before any LLM/RAG tool selection. This prevents cross-workspace leakage.
     from services.agent.symbol_jira_history import answer as symbol_history

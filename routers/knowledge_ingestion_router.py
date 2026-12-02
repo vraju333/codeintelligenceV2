@@ -106,9 +106,10 @@ def search_knowledge(
     query: str = Query(..., min_length=1),
     top_k: int = Query(5, ge=1, le=10),
     db: Session = Depends(get_db),
+    project_path: str | None = Query(None),
 ):
     try:
-        return service.search(db, query, top_k)
+        return service.search(db, query, top_k, project_path)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

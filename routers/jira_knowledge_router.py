@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -36,8 +36,8 @@ def list_jiras(db: Session = Depends(get_db)):
 
 
 @router.get("/search")
-def search_jiras(query: str, top_k: int = 5, db: Session = Depends(get_db)):
+def search_jiras(query: str, top_k: int = Query(5, ge=1, le=100), project_path: str | None = None, db: Session = Depends(get_db)):
     return {
         "query": query,
-        "results": jira_knowledge_service.search(db, query, top_k=top_k),
+        "results": jira_knowledge_service.search(db, query, top_k=top_k, project_path=project_path),
     }

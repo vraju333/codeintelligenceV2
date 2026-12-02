@@ -5,16 +5,15 @@ import time
 from typing import Any
 from sqlalchemy.orm import Session
 
-from services.scenario_rag.scenario_rag_registry_service import ScenarioRagRegistryService
+from services.scenario_rag.scenario_rag_registry_service import scenario_rag_registry_service
 from repositories.scenario_baseline_repository import ScenarioBaselineRepository
-from services.scenario.scenario_service import ScenarioService
 
 
 class ScenarioRagEvaluationService:
     """Automated positive/negative regression evaluation for Scenario RAG."""
 
     def __init__(self):
-        self.rag = ScenarioRagRegistryService()
+        self.rag = scenario_rag_registry_service
         self.baseline_repository = ScenarioBaselineRepository()
 
     def run(self, db: Session, project_path: str, top_k: int = 8) -> dict[str, Any]:
@@ -23,18 +22,18 @@ class ScenarioRagEvaluationService:
         # a different project-scoped set (or only legacy scenarios) than the
         # already-built active RAG index, which caused 0 positive tests even
         # though test-baseline/JIRA evidence existed in the registry index.
-        active_project = project_path or self.rag._active_project_path()
+        active_project = self.rag._active_project_path(project_path)
         documents = self.rag._documents_by_project.get(active_project)
         if documents is None:
             documents = self.rag._load_documents(active_project)
         if documents is None:
-            self.rag.rebuild_index(db)
+            self.rag.rebuild_index(db, active_project)
             documents = self.rag._documents_by_project.get(active_project, [])
 
         # Ground-truth evaluation cases must come from PostgreSQL/SQLite metadata,
         # not from the RAG index being evaluated. Otherwise a stale/missing index
         # can incorrectly produce zero positive tests.
-        cases = self._build_cases_from_db(db)
+        cases = self._build_cases_from_db(db, active_project)
         evaluated = []
 
         for case in cases:
@@ -43,6 +42,7 @@ class ScenarioRagEvaluationService:
                 db=db,
                 query=case["query"],
                 top_k=top_k,
+                project_path=active_project,
             )
             latency_ms = (time.perf_counter() - started) * 1000.0
             results = search.get("results") or []
@@ -73,7 +73,8 @@ class ScenarioRagEvaluationService:
         irrelevant = sum(int(x.get("irrelevant_result_count") or 0) for x in evaluated)
 
         return {
-            "status": "PASS" if passed == total else "FAIL",
+            "status": "NO_POSITIVE_CASES" if not positives else ("PASS" if passed == total else "FAIL"),
+            "project_path": active_project,
             "top_k": max(1, min(int(top_k or 8), 10)),
             "total": total,
             "passed": passed,
@@ -98,7 +99,7 @@ class ScenarioRagEvaluationService:
         }
 
 
-    def _build_cases_from_db(self, db: Session) -> list[dict]:
+    def _build_cases_from_db(self, db: Session, project_path: str) -> list[dict]:
         """Build dynamic ground-truth cases from captured Scenario Registry data.
 
         This intentionally does NOT inspect the RAG index. The database is the
@@ -107,7 +108,7 @@ class ScenarioRagEvaluationService:
         cases: list[dict] = []
         seen: set[tuple[str, str, str]] = set()
 
-        scenarios = ScenarioService().get_all_for_active_project(db)
+        scenarios = self.rag._project_scenarios(db, project_path)
         for scenario in scenarios:
             tests = self.baseline_repository.find_test_baselines(db, scenario.id)
             for test in tests:
