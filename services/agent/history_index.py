@@ -4,8 +4,8 @@ import hashlib
 import os
 from pathlib import Path
 import re
-import sqlite3
 import subprocess
+import time
 
 EXT = ('*.java','*.scala','*.py','*.kt')
 TOKEN = re.compile(r'[\w$]+')
@@ -13,13 +13,24 @@ KEY = re.compile(r'\b[A-Z][A-Z0-9_]*-\d+\b')
 
 
 def git(project, *args):
-    return subprocess.check_output(['git','-C',str(project),*args], encoding='utf-8', errors='replace', timeout=120)
+    timeout = int(os.getenv('CI_HISTORY_GIT_TIMEOUT_SECONDS', '300'))
+    attempts = int(os.getenv('CI_HISTORY_GIT_ATTEMPTS', '3'))
+    if timeout <= 0 or attempts <= 0:
+        raise ValueError('Git timeout and attempts must be positive')
+    command = ['git', '-C', str(project), *args]
+    for attempt in range(1, attempts + 1):
+        try:
+            return subprocess.check_output(command, encoding='utf-8', errors='replace', timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if attempt == attempts:
+                raise
+            print(f'Git timeout ({attempt}/{attempts}); retrying {args[0]}: {args}', flush=True)
+            time.sleep(min(2 ** attempt, 10))
 
 
 def location(project):
-    root = os.path.normcase(str(Path(project).resolve()))
-    folder = Path(os.environ.get('CODEINTELLIGENCE_HISTORY_DIR', str(Path.home()/'.codeintelligence'/'history')))
-    return folder / (hashlib.sha256(root.encode()).hexdigest()+'.sqlite3')
+    root = os.path.normcase(str(Path(project).expanduser().resolve()))
+    return hashlib.sha256(root.encode()).hexdigest()
 
 
 def refs(project):
@@ -37,38 +48,9 @@ def parse(diff):
 
 
 def build(project):
-    target = location(project); target.parent.mkdir(parents=True,exist_ok=True)
-    snapshot = refs(project)
-    with sqlite3.connect(target,timeout=30) as db:
-        db.execute('PRAGMA journal_mode=WAL')
-        db.executescript('''CREATE TABLE IF NOT EXISTS commits(sha TEXT PRIMARY KEY, subject TEXT, reachable INTEGER DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS evidence(id INTEGER PRIMARY KEY, sha TEXT, path TEXT, hunk TEXT, line TEXT);
-        CREATE TABLE IF NOT EXISTS tokens(token TEXT, evidence_id INTEGER, PRIMARY KEY(token,evidence_id)) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);
-        CREATE INDEX IF NOT EXISTS evidence_sha ON evidence(sha);''')
-        db.execute("INSERT OR REPLACE INTO meta VALUES('complete','0')"); db.commit()
-        records = git(project,'log','--all','HEAD','--no-merges','--format=%H%x09%s').splitlines()
-        db.execute('UPDATE commits SET reachable=0'); db.commit()
-        for i, record in enumerate(records):
-            sha, sep, subject = record.partition('\t')
-            if not sep or not KEY.search(subject): continue
-            if db.execute('SELECT 1 FROM commits WHERE sha=?',(sha,)).fetchone():
-                db.execute('UPDATE commits SET reachable=1 WHERE sha=?',(sha,))
-            else:
-                diff = git(project,'show','--format=','--no-ext-diff','--no-renames','--unified=0',sha,'--',*EXT)
-                for path,hunk,line in parse(diff):
-                    # Include owning filename so class body edits need not repeat class name.
-                    tokens = set(TOKEN.findall(line[1:])) | {Path(path).stem}
-                    eid = db.execute('INSERT INTO evidence(sha,path,hunk,line) VALUES(?,?,?,?)',(sha,path,hunk,line)).lastrowid
-                    db.executemany('INSERT INTO tokens VALUES(?,?)',((t,eid) for t in tokens))
-                db.execute('INSERT INTO commits VALUES(?,?,1)',(sha,subject))
-            if i % 100 == 0:
-                db.commit(); print(f'Examined {i+1}/{len(records)} commits',flush=True)
-        if refs(project) != snapshot: raise RuntimeError('Git refs changed during indexing; rerun to finish.')
-        db.execute("INSERT OR REPLACE INTO meta VALUES('refs',?)",(snapshot,))
-        db.execute("INSERT OR REPLACE INTO meta VALUES('complete','1')"); db.commit()
-    print('Index ready:',target)
+    from services.agent.compact_history_index import build as compact_build
+    return compact_build(project)
 
 
 if __name__ == '__main__':
-    p=argparse.ArgumentParser(); p.add_argument('project'); build(p.parse_args().project)
+    p = argparse.ArgumentParser(); p.add_argument('project'); build(p.parse_args().project)

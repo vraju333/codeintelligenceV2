@@ -171,7 +171,6 @@ def select_project(request: ProjectPathRequest):
 
 # Local backend job registry; independent of the selected global workspace.
 import threading
-import sqlite3
 from services.agent import compact_history_index as compact_history
 from services.agent import history_index as legacy_history
 
@@ -192,21 +191,13 @@ def _history_worker(project, target, provider):
     try:
         if legacy_history.git(project, 'rev-parse', '--is-inside-work-tree').strip() != 'true':
             raise RuntimeError('Project is not a Git working tree')
-        snapshot = legacy_history.refs(project)
-        current = False
-        if target.exists():
-            with sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=5) as db:
-                meta = dict(db.execute('SELECT key,value FROM meta'))
-            current = (meta.get('complete') == '1' and meta.get('refs') == snapshot
-                       and (meta.get('format') == 'compact-v1') == (provider == 'compact-v1'))
-        if not current:
-            (compact_history.build if provider == 'compact-v1' else legacy_history.build)(project)
-        with sqlite3.connect(target.as_uri() + '?mode=ro', uri=True, timeout=5) as db:
-            meta = dict(db.execute('SELECT key,value FROM meta'))
-        if (meta.get('complete') != '1' or meta.get('refs') != legacy_history.refs(project)
-                or (meta.get('format') == 'compact-v1') != (provider == 'compact-v1')):
-            raise RuntimeError('Index verification failed; sync again')
-        result = dict(status='READY', provider=provider, reused=current, bytes=target.stat().st_size)
+        from database import engine
+        reused = compact_history.build(project)
+        with engine.connect() as db:
+            if not compact_history.current(db, target, legacy_history.refs(project)):
+                raise RuntimeError('Index verification failed; sync again')
+            size = db.exec_driver_sql('SELECT COALESCE(sum(octet_length(payload)),0) FROM ci_history_files WHERE project_key=%s',(target,)).scalar_one()
+        result = dict(status='READY', provider=provider, reused=reused, bytes=size)
     except Exception as exc:
         result = dict(status='FAILED', provider=provider, error=str(exc))
     with _history_lock:
@@ -217,7 +208,7 @@ def _history_worker(project, target, provider):
 def start_history_sync(request: ProjectPathRequest):
     project = _history_project(request.project_path)
     target = compact_history.selected_location(project)
-    provider = 'compact-v1' if target == compact_history.compact_location(project) else 'legacy'
+    provider = compact_history.PROVIDER
     key = str(target)
     with _history_lock:
         if _history_jobs.get(key, {}).get('status') == 'RUNNING':

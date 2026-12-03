@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 def _ensure_scenario_registry_columns():
     """
-    Keep existing PostgreSQL/SQLite databases compatible with the current
+    Keep existing PostgreSQL databases compatible with the current
     Scenario Registry model. This is intentionally additive and never deletes
     scenario or baseline data.
     """

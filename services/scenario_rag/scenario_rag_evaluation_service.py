@@ -30,7 +30,7 @@ class ScenarioRagEvaluationService:
             self.rag.rebuild_index(db, active_project)
             documents = self.rag._documents_by_project.get(active_project, [])
 
-        # Ground-truth evaluation cases must come from PostgreSQL/SQLite metadata,
+        # Ground-truth evaluation cases must come from PostgreSQL metadata,
         # not from the RAG index being evaluated. Otherwise a stale/missing index
         # can incorrectly produce zero positive tests.
         cases = self._build_cases_from_db(db, active_project)

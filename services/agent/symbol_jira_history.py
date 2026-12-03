@@ -92,9 +92,10 @@ def answer(db, query, project):
         return result
     if not project or not Path(project).is_dir():
         return finish('PROJECT_UNAVAILABLE', 'Select an accessible local Git repository.')
-    import sqlite3
+    from sqlalchemy.exc import SQLAlchemyError
+    from database import engine
     from services.agent.history_index import location, refs
-    from services.agent.compact_history_index import selected_location, compact_location, matching_rows
+    from services.agent.compact_history_index import selected_location, matching_rows, current, PROVIDER
     name = symbol.rsplit('.',1)[-1]
     parts = symbol.split('.')
     qualified = len(parts) > 1
@@ -110,16 +111,11 @@ def answer(db, query, project):
     def issue_keys(subject):
         return list(dict.fromkeys(k for k in re.findall(r'\b[A-Z][A-Z0-9_]*-\d+\b', subject) if k.split('-')[0] != 'KIP' and (not prefixes or k.rsplit('-',1)[0] in prefixes)))
     target = selected_location(project)
-    result['history_index_provider'] = 'compact-v1' if target == compact_location(project) else 'legacy'
-    if not target.exists():
-        return finish('SEARCH_INCOMPLETE', 'Historical index missing. Click Sync Project to build the selected index.')
+    result['history_index_provider'] = PROVIDER
     try:
-        with sqlite3.connect(target.as_uri()+'?mode=ro', uri=True, timeout=2) as index:
-            meta = dict(index.execute('SELECT key,value FROM meta'))
-            if (meta.get('format') == 'compact-v1') != (result['history_index_provider'] == 'compact-v1'):
-                return finish('SEARCH_INCOMPLETE', 'Historical index format mismatch. Click Sync Project.')
-            if meta.get('complete') != '1' or meta.get('refs') != refs(project):
-                return finish('SEARCH_INCOMPLETE', 'Historical index incomplete or stale; click Sync Project.')
+        with engine.connect().execution_options(isolation_level='REPEATABLE READ') as index:
+            if not current(index, target, refs(project)):
+                return finish('SEARCH_INCOMPLETE', 'Historical index missing or stale; click Sync Project.')
             # Rank production evidence before applying the commit cap. Existing index is read-only.
             exact = re.compile(r'(?<![\w$])'+re.escape(name)+r'(?![\w$])')
             class_query = bool(re.search(r'\bclass\s+[`"\']?'+re.escape(symbol)+r'\b|'+re.escape(symbol)+r'[`"\']?\s+class\b', query, re.I))
@@ -146,7 +142,7 @@ def answer(db, query, project):
                     return 'PRODUCTION_SYMBOL_REFERENCE'
                 return None
             candidates = {}
-            for sha, subject, path, hunk, line in matching_rows(index, owner if qualified else name):
+            for sha, subject, path, hunk, line in matching_rows(index, owner if qualified else name, target):
                 if not issue_keys(subject): continue
                 kind = classify(path, line, hunk)
                 if not kind: continue
@@ -155,7 +151,7 @@ def answer(db, query, project):
                 entry[1] = min(entry[1], rank)
                 if len(entry[2]) < 500: entry[2].append((path,hunk,line,kind))
             # Test-only commits are not primary engineering impact results.
-            # Git timestamps, not SQLite insertion order, determine recency.
+            # Git timestamps, not database insertion order, determine recency.
             dates = {}
             for record in git(project, 'log', '--all', 'HEAD', '--no-merges', '--format=%H%x09%ct').splitlines():
                 sha, sep, stamp = record.partition('\t')
@@ -168,7 +164,7 @@ def answer(db, query, project):
             result['pagination'] = dict(page=page, page_size=page_size, total_commits=len(primary), total_pages=(len(primary)+page_size-1)//page_size, has_next=offset+page_size<len(primary))
             records = [(sha,v[0]) for sha,v in selected]
             matches_by_sha = {sha:v[2] for sha,v in selected}
-    except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, SQLAlchemyError, subprocess.SubprocessError) as exc:
         return finish('SEARCH_INCOMPLETE', 'Historical index unavailable: '+str(exc))
     if result['pagination']['has_next']:
         result['evidence_warnings'].append(f'More matching commits exist. Repeat the question ending with page {page+1}.')

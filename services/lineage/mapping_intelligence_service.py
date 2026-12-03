@@ -512,7 +512,7 @@ class MappingIntelligenceService:
         """Traverse Phase-6 MAPS_TO evidence into the Phase-5 engineering graph.
 
         This is intentionally Neo4j-backed (unlike lineage(), whose source of truth
-        is PostgreSQL/SQLite). It proves that an imported mapping source is joined
+        is PostgreSQL). It proves that an imported mapping source is joined
         to the real Java Attribute and then follows the focused Phase-5 impact path.
         """
         value = str(attribute or "").strip()

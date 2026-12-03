@@ -17,7 +17,7 @@ from services.project.project_registry_service import ProjectRegistryService
 class EngineeringKnowledgeGraphService:
     """Phase 5 Neo4j relationship-intelligence layer.
 
-    PostgreSQL/SQLite remains authoritative for scenarios, JIRAs and baselines.
+    PostgreSQL remains authoritative for scenarios, JIRAs and baselines.
     Neo4j stores identities plus relationships needed for traversal.
     """
 
