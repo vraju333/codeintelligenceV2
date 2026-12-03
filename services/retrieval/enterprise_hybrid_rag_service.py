@@ -171,7 +171,7 @@ class EnterpriseHybridRagService:
             except Exception:
                 continue
             relative = str(file.relative_to(root))
-            # File-sized chunks keep Phase 8 independent from the old FAISS parser;
+            # File-sized chunks keep Phase 8 independent from the old parser;
             # authoritative method/line details still come from Phase 7 AST/source tools.
             for index, start in enumerate(range(0, len(content), 5000), start=1):
                 chunk = content[start:start + 5500]
@@ -228,7 +228,7 @@ class EnterpriseHybridRagService:
         for doc in documents:
             counts[doc.source_type] = counts.get(doc.source_type, 0) + 1
         return {"status": "INDEXED", "phase": 8, "backend": "POSTGRESQL_PGVECTOR",
-                "documents": len(documents), "source_types": counts, "faiss_used": False,
+                "documents": len(documents), "source_types": counts,
                 "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"}
 
     def _rows(self, source_types: list[str] | None = None, project_path: str | None = None) -> list[dict[str, Any]]:
@@ -325,7 +325,7 @@ class EnterpriseHybridRagService:
         return {"query": query, "phase": 8, "retrieval": {
                     "strategy": "HYBRID_PGVECTOR_BM25_METADATA_RERANK",
                     "vector_store": "PGVECTOR", "lexical": "BM25", "metadata_filtering": True,
-                    "reranking": "RRF_PLUS_EXACT_IDENTIFIER_BOOST", "faiss_used": False,
+                    "reranking": "RRF_PLUS_EXACT_IDENTIFIER_BOOST",
                     "source_of_truth": False},
                 "candidate_documents": len(rows), "total_matches": len(results), "results": results}
 
@@ -335,4 +335,4 @@ class EnterpriseHybridRagService:
             count = conn.execute(text(f"SELECT COUNT(*) FROM {self.TABLE}")).scalar_one()
             version = conn.exec_driver_sql("SELECT extversion FROM pg_extension WHERE extname='vector'").scalar_one_or_none()
         return {**schema, "phase": 8, "documents": int(count), "pgvector_version": version,
-                "faiss_used": False, "retrieval": "PGVECTOR_BM25_METADATA_RERANK"}
+                "retrieval": "PGVECTOR_BM25_METADATA_RERANK"}

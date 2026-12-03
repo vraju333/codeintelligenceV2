@@ -1,4 +1,4 @@
-"""One-time, project-scoped knowledge metadata and FAISS/Neo4j document repair.
+"""One-time, project-scoped knowledge metadata and pgvector/Neo4j document repair.
 
 Run from the CodeIntelligence backend directory, after backing up the database:
     python repair_cas_knowledge.py --project customer-account-service

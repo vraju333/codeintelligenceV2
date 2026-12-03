@@ -20,7 +20,7 @@ def run():
         Session=sessionmaker(bind=engine)
         db=Session()
         service=EnterpriseKnowledgeSyncService()
-        # Replace ingestion with a local DB-only stand-in. No FAISS, external LLM, JIRA or prod writes.
+        # Replace ingestion with a local DB-only stand-in. No vector database, external LLM, JIRA or prod writes.
         def isolated_ingest(session, *, source_type, title, content, source_ref, project_path, metadata=None, **kwargs):
             doc=KnowledgeDocument(source_type=source_type,title=title,content=content,source_ref=source_ref,
                                   project_path=project_path,status='ACTIVE',metadata_json=json.dumps(metadata or {}))

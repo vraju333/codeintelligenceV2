@@ -128,7 +128,7 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
         result["mapping_documents"] = mapping.get("mapping_documents") or []
         parts.append(str(mapping.get("answer") or ""))
 
-    code = collect("Engineering", lambda: attribute_change_history(db, query, attribute, include_qa=False))
+    code = collect("Engineering", lambda: attribute_change_history(db, query, attribute, include_qa=False, project_path=project_path))
     if isinstance(code, dict):
         result["engineering_evidence"] = code
         result["verified_change_jiras"] = code.get("verified_change_jiras") or []
@@ -144,7 +144,7 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
     # Keep them separate from attribute_verified_paths and execution evidence.
     if re.search(r"\b(?:if i change|if we change|what if|could be affected|might be affected|potential(?:ly)? affected)\b", query, re.I):
         from services.agent.project_attribute_impact_service import project_attribute_impact
-        predictive = collect("Predictive Java impact", lambda: project_attribute_impact(db, query, attribute))
+        predictive = collect("Predictive Java impact", lambda: project_attribute_impact(db, query, attribute, project_path))
         if isinstance(predictive, dict):
             result["predictive_impact"] = predictive
             result["predictive_api_candidates"] = [p for p in predictive.get("reverse_call_paths", []) if p.get("endpoint")]
@@ -161,7 +161,7 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
             parts.append("Predictive scenario candidates (NOT EXECUTED): " + (", ".join(scenarios) or "none linked by project and endpoint"))
             parts.append("Predictive results are current-source lexical candidates, not actual Git changes, proven attribute dataflow or test executions.")
 
-    project = str(getattr(settings, "JAVA_PROJECT_PATH", "") or getattr(settings, "PYTHON_PROJECT_PATH", "") or "")
+    project = str(project_path or getattr(settings, "JAVA_PROJECT_PATH", "") or getattr(settings, "PYTHON_PROJECT_PATH", "") or "")
     result["qa_project_scope"] = project
     result["evidence_contract_version"] = "2.0"
     result["confidence_policy"] = "SOURCE_VERIFIED_OR_EXPLICITLY_UNVERIFIED"
@@ -177,7 +177,7 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
         result["evidence_warnings"].append("QA search requires a configured project path")
 
     baseline_service = ScenarioBaselineService()
-    overview = collect("Scenario baselines", lambda: baseline_service.get_overview(db))
+    overview = collect("Scenario baselines", lambda: baseline_service.get_overview(db, project_path=project))
     if isinstance(overview, list):
         # The overview is already restricted to the active project by the existing service.
         # These are project baselines, NOT verified attribute-linked baselines.
@@ -185,7 +185,7 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
         result["project_release_baseline_scope"] = "ACTIVE_PROJECT_NOT_ATTRIBUTE_VERIFIED"
         parts.append(f"Active-project scenario baselines: {len(overview)} (not verified as related to {attribute}).")
     if jira:
-        coverage = collect("JIRA test baseline coverage", lambda: baseline_service.get_jira_coverage(db, jira))
+        coverage = collect("JIRA test baseline coverage", lambda: baseline_service.get_jira_coverage(db, jira, project_path=project))
         if isinstance(coverage, dict):
             result["jira_test_baselines"] = coverage.get("items") or []
             parts.append(f"JIRA-linked testing baselines for {jira}: {coverage.get('covered_count', 0)}.")
@@ -398,7 +398,7 @@ def _enrich_intelligence(db: Session, query: str, attribute: str, project: str |
     from services.agent.project_attribute_impact_service import project_attribute_impact
     from services.knowledge.test_suite_service import TestSuiteService
     from config import settings
-    result = combined_attribute_impact(db, query, attribute)
+    result = combined_attribute_impact(db, query, attribute, project_path=project)
     analysis = project_attribute_impact(db, query, attribute, project)
     result['predictive_impact'] = analysis
     result['predictive_api_candidates'] = [p for p in analysis.get('reverse_call_paths', []) if p.get('endpoint')]
@@ -539,7 +539,7 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
     attribute = detect_attribute(query)
     if "mapping" in requested and attribute:
         from services.agent.ask_mapping_documents_service import mapping_documents_answer
-        mapping = fetch("Mapping", lambda: mapping_documents_answer(db, f"mapping documents for {attribute}"))
+        mapping = fetch("Mapping", lambda: mapping_documents_answer(db, f"mapping documents for {attribute}", project_path=project))
         if isinstance(mapping, dict):
             output["mapping_rows"] = mapping.get("mapping_rows") or []
             output["mapping_documents"] = mapping.get("mapping_documents") or []
@@ -550,12 +550,12 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
             answers.append(format_qa_evidence(qa, db=db, project=project, jira=jira))
     if "release" in requested or "test" in requested:
         baseline = ScenarioBaselineService()
-        coverage = fetch("JIRA test baselines", lambda: baseline.get_jira_coverage(db, jira))
+        coverage = fetch("JIRA test baselines", lambda: baseline.get_jira_coverage(db, jira, project_path=project))
         if isinstance(coverage, dict):
             output["jira_test_baselines"] = coverage.get("items") or []
             output["jira_baseline_coverage"] = coverage
         if "release" in requested:
-            overview = fetch("Project release baselines", lambda: baseline.get_overview(db))
+            overview = fetch("Project release baselines", lambda: baseline.get_overview(db, project_path=project))
             if isinstance(overview, list):
                 output["project_release_baselines"] = overview
                 output["project_release_baseline_scope"] = "ACTIVE_PROJECT_NOT_JIRA_VERIFIED"
@@ -709,7 +709,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
             historical_attribute = detect_attribute(query)
             if historical_attribute:
                 historical = attribute_change_history(db, query, historical_attribute,
-                    include_qa=bool(re.search(r"\b(?:test|qa|coverage|regression)\b", query, re.I)))
+                    include_qa=bool(re.search(r"\b(?:test|qa|coverage|regression)\b", query, re.I)), project_path=payload.project_path)
                 historical['intent_classification'] = 'HISTORICAL_ATTRIBUTE_CHANGE'
                 return historical
         # Unknown named attributes should not fall through to speculative LLM answers.
@@ -791,7 +791,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
             r"\bhistory\s+(?:of|for)\s+.*\b(?:everything|all evidence)\b",
             query, re.I))
         if impact_attribute and complete_history:
-            result = combined_attribute_impact(db, query, impact_attribute)
+            result = combined_attribute_impact(db, query, impact_attribute, project_path=payload.project_path)
             result["source"] = "COMPLETE_ATTRIBUTE_HISTORY"
             result["history_scope"] = "CURRENT_MAPPING_AND_QA_PLUS_AVAILABLE_HISTORICAL_EVIDENCE"
             result["note"] = ("Current mapping and imported QA evidence are not proof of "
@@ -799,7 +799,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
                               "Only source-verified history is presented as historical changes.")
             return result
         if impact_attribute and ("release" in requested or "test" in requested) and len(requested) >= 2:
-            return combined_attribute_impact(db, query, impact_attribute)
+            return combined_attribute_impact(db, query, impact_attribute, project_path=payload.project_path)
         # Explicit commit-to-Jira correlation request; do not intercept ordinary Jira ASK.
         correlation_query = bool(re.search(r"\b(?:possible|potential|suggest|likely|related|associate|correlat)\w*\b", query, re.I)) and bool(re.search(r"\b(?:jira|issue|ticket)\b", query, re.I)) and bool(re.search(r"\b(?:commit|sha|git)\b", query, re.I))
         if correlation_query:
@@ -859,7 +859,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
         dsl = parse_query(query, model=optional_llm_parser())
         if dsl.intent == 'JIRA_HISTORICAL_IMPACT':
             from services.agent.ask_evidence_service import jira_impact
-            result = jira_impact(db, dsl.jira_keys, include_qa=dsl.include_qa)
+            result = jira_impact(db, dsl.jira_keys, include_qa=dsl.include_qa, project_path=payload.project_path)
             result['query_dsl'] = dsl.to_dict()
             return result
         # Attribute modification questions require a matching historical semantic diff,
@@ -867,7 +867,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
         from services.agent.ask_evidence_service import detect_attribute, is_change_question, attribute_change_history
         attribute = detect_attribute(query)
         if attribute and not behavioral_change and not re.search(r"\b[A-Z][A-Z0-9_]+-\d+\b", query, re.I) and is_change_question(query):
-            return attribute_change_history(db, query, attribute, include_qa=bool(re.search(r'\b(?:test|qa|coverage|regression)\b', query, re.I)))
+            return attribute_change_history(db, query, attribute, include_qa=bool(re.search(r'\b(?:test|qa|coverage|regression)\b', query, re.I)), project_path=payload.project_path)
         # Cross-domain requests must reach LangGraph; QA is supplementary evidence,
         # not a terminal routing decision. Keep the standalone QA fast path below.
         jira_match = re.search(r"\b[A-Z][A-Z0-9_]+-\d+\b", query, re.I)
@@ -889,12 +889,12 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
             analysis = service.run(db, query, project_path=payload.project_path)
             if not isinstance(analysis, dict):
                 analysis = {'status': 'FOUND', 'answer': str(analysis)}
-            project = str(getattr(settings, 'JAVA_PROJECT_PATH', None) or getattr(settings, 'PYTHON_PROJECT_PATH', None) or '')
+            project = str(payload.project_path or getattr(settings, 'JAVA_PROJECT_PATH', None) or getattr(settings, 'PYTHON_PROJECT_PATH', None) or '')
             if project:
                 records = TestSuiteService().search(
                     db, project_path=project, jira=jira_match.group(0), limit=500
                 )
-                qa_answer = format_qa_evidence(records, db=db, project=project, jira=jira) if records.get('count') else (
+                qa_answer = format_qa_evidence(records, db=db, project=project, jira=jira_match.group(0)) if records.get('count') else (
                     'No matching imported QA test cases found for this project and JIRA.'
                 )
                 engineering_answer = str(analysis.get('answer') or '').strip()
@@ -920,7 +920,7 @@ def _ask_knowledge_agent_impl(payload: KnowledgeAgentRequest, db: Session = Depe
             jira_match = re.search(r"\b[A-Z][A-Z0-9_]+-\d+\b", query, re.I)
             attr_match = re.search(r"\b(countryCode|accountType|primaryEmail|gpa)\b", query, re.I)
             canonical_attribute = detect_attribute(query) or (attr_match.group(0) if attr_match else '')
-            project = str(getattr(settings, 'JAVA_PROJECT_PATH', None) or getattr(settings, 'PYTHON_PROJECT_PATH', None) or '')
+            project = str(payload.project_path or getattr(settings, 'JAVA_PROJECT_PATH', None) or getattr(settings, 'PYTHON_PROJECT_PATH', None) or '')
             if project:
                 records = TestSuiteService().search(db, project_path=project,
                     jira=jira_match.group(0) if jira_match else '',

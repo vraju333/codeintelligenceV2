@@ -1,4 +1,4 @@
-"""Opt-in vector adapters. No existing service is switched by importing this module."""
+"""Project-scoped PostgreSQL pgvector storage."""
 from dataclasses import dataclass
 from typing import Protocol, Sequence
 import json
@@ -92,55 +92,3 @@ class PgVectorStore:
                 (embedding <-> CAST(:q AS vector)) ^ 2 AS score FROM ci_vector_documents
                 WHERE collection=:collection AND project=:project ORDER BY score,document_id LIMIT :k'''), dict(self.scope,q=q,k=k)).all()
             return [VectorHit(r.document_id,r.content,r.metadata,float(r.score)) for r in rows]
-
-
-class FaissVectorStore:
-    """In-memory adapter; legacy persisted indexes remain untouched."""
-    def __init__(self, collection, project, dimension=384):
-        validate_scope(collection, project)
-        self.dimension = dimension
-        self.snapshot = None
-
-    def replace(self, documents, revision):
-        import faiss
-        import numpy as np
-        if not revision:
-            raise ValueError('Revision required')
-        docs = tuple(documents)
-        if len({d.id for d in docs}) != len(docs):
-            raise ValueError('Duplicate document IDs')
-        index = faiss.IndexFlatL2(self.dimension)
-        if docs:
-            index.add(np.asarray([json.loads(vector_literal(d.embedding,self.dimension)) for d in docs],dtype='float32'))
-        self.snapshot = (revision, docs, index)
-
-    def search(self, embedding, k, revision):
-        import numpy as np
-        if k < 1 or not revision:
-            raise ValueError('Positive k and revision required')
-        snapshot = self.snapshot
-        if snapshot is None or snapshot[0] != revision:
-            raise StaleIndexError('FAISS revision missing or stale')
-        _, docs, index = snapshot
-        q = np.asarray([json.loads(vector_literal(embedding,self.dimension))],dtype='float32')
-        if not docs:
-            return []
-        scores, ids = index.search(q,min(k,len(docs)))
-        return [VectorHit(docs[i].id,docs[i].content,docs[i].metadata,float(s)) for s,i in zip(scores[0],ids[0]) if i >= 0]
-
-
-class FallbackVectorSearch:
-    """Read-only routing; caller must synchronize both stores before activation."""
-    def __init__(self, primary, fallback=None):
-        self.primary, self.fallback = primary, fallback
-
-    def search(self, embedding, k, revision):
-        from sqlalchemy.exc import DBAPIError
-        try:
-            return self.primary.search(embedding,k,revision), 'pgvector'
-        except DBAPIError as exc:
-            # Do not hide SQL/schema/permission errors or stale indexes.
-            state = getattr(exc.orig,'sqlstate',None) or getattr(exc.orig,'pgcode',None) or ''
-            if self.fallback is None or not (exc.connection_invalidated or state.startswith('08')):
-                raise
-            return self.fallback.search(embedding,k,revision), 'faiss'

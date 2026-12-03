@@ -93,7 +93,7 @@ REGRESSION & RELEASE INTELLIGENCE RULES:
 PHASE 8 ENTERPRISE HYBRID RAG RULES:
 - Use enterprise_hybrid_search for broad semantic/lexical discovery across engineering knowledge.
 - Use java_source_search for exact Java class/method signatures, implementations and execution flows; its exact current-source evidence is authoritative, while pgvector matches are discovery only.
-- Phase 8 uses PostgreSQL pgvector + BM25 + metadata filtering + deterministic reranking; it does not use FAISS.
+- Phase 8 uses PostgreSQL pgvector + BM25 + metadata filtering + deterministic reranking.
 - Retrieval results are candidate discovery evidence, not authoritative relationship proof. Verify exact relationships with graph/mapping/static/baseline tools when required.
 - Preserve source_type, title and metadata returned by enterprise_hybrid_search.
 

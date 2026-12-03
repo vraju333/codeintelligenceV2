@@ -10,7 +10,7 @@ What it removes:
 - scenario baselines + source snapshots
 - scenario test baselines
 - operation baselines + source snapshots
-- persisted source/JIRA/scenario FAISS indexes
+- obsolete local source/JIRA/scenario index directories
 
 What it keeps:
 - source code

@@ -12,6 +12,11 @@ from schemas import ScenarioRequest, ScenarioUpdateRequest
 
 class ScenarioRepository:
 
+    def find_all_for_project(self, db: Session, project_path: str):
+        if not str(project_path or "").strip():
+            return []
+        return [row for row in self.find_all(db) if _same_project(row.project_path, project_path)]
+
     def find_all(self, db: Session):
         return db.query(Scenario).order_by(Scenario.id).all()
 

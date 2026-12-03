@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import threading
 from sqlalchemy import create_engine
-from services.retrieval.vector_store import (PgVectorStore, FaissVectorStore, VectorDocument, FallbackVectorSearch, StaleIndexError)
+from services.retrieval.vector_store import (PgVectorStore, VectorDocument, StaleIndexError)
 import json
 import re
 from pathlib import Path
 from typing import Any
 
 from langchain_core.documents import Document
-from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy.orm import Session
@@ -33,8 +31,6 @@ class KnowledgeIngestionService:
         self.splitter = RecursiveCharacterTextSplitter(
             chunk_size=900, chunk_overlap=120
         )
-        self.index_root = Path("knowledge_rag_indexes")
-        self._vectors: dict[str, FAISS] = {}
         self.entity_extractor = CommonKnowledgeEntityExtractor()
         self._pg_engine = None
         self._snapshots = {}
@@ -135,7 +131,7 @@ class KnowledgeIngestionService:
         docs: list[Document] = []
         # Rebuild is also the migration path when extraction rules improve.
         # Re-extract canonical entities from the stored source text, persist the
-        # refreshed metadata, and re-sync Neo4j before rebuilding FAISS.
+        # refreshed metadata, and re-sync Neo4j before rebuilding pgvector.
         for row in rows:
             extracted = self.entity_extractor.extract(row.content, row.source_type)
             try:
@@ -150,46 +146,17 @@ class KnowledgeIngestionService:
         db.commit()
 
         docs = self._chunks(rows)
-        if self._use_pgvector():
-            with self._lock:
-                revision = self._revision(docs)
-                self._sync_vectors(project_path, revision, docs)
-            return {"status": "INDEXED" if docs else "EMPTY", "documents": len(rows), "chunks": len(docs), "vector_provider": "pgvector"}
-
-        key = self._project_key(project_path)
-        folder = self.index_root / key
-        if not docs:
-            self._vectors.pop(project_path, None)
-            for name in ("index.faiss", "index.pkl"):
-                (folder / name).unlink(missing_ok=True)
-            return {"status": "EMPTY", "documents": 0, "chunks": 0}
-
-        vector = FAISS.from_documents(docs, self.embeddings)
-        self._vectors[project_path] = vector
-        folder.mkdir(parents=True, exist_ok=True)
-        vector.save_local(str(folder))
-        return {"status": "INDEXED", "documents": len(rows), "chunks": len(docs)}
+        with self._lock:
+            revision = self._revision(docs)
+            self._sync_vectors(project_path, revision, docs)
+        return {"status": "INDEXED" if docs else "EMPTY", "documents": len(rows), "chunks": len(docs), "vector_provider": "pgvector"}
 
     def search(self, db: Session, query: str, top_k: int = 5, project_path: str | None = None) -> dict:
         query = str(query or "").strip()
         if not query:
             raise ValueError("query is required")
         project_path = project_path or self._project_path()
-        if self._use_pgvector():
-            return self._search_pg(db, query, top_k, project_path)
-        vector = self._vectors.get(project_path)
-        if vector is None:
-            vector = self._load_vector(project_path)
-        if vector is None:
-            self.rebuild_rag(db, project_path)
-            vector = self._vectors.get(project_path)
-        if vector is None:
-            return {"query": query, "results": [], "total_matches": 0, "vector_provider": "faiss"}
-
-        pairs = vector.similarity_search_with_score(query, k=max(1, min(int(top_k), 10)))
-        result = self._format_results(query, project_path, pairs)
-        result["vector_provider"] = "faiss"
-        return result
+        return self._search_pg(db, query, top_k, project_path)
 
     def _format_results(self, query, project_path, pairs):
         results = []
@@ -210,10 +177,6 @@ class KnowledgeIngestionService:
                 "distance": float(distance),
             })
         return {"query": query, "results": results, "total_matches": len(results)}
-
-    @staticmethod
-    def _use_pgvector():
-        return os.getenv("CI_KNOWLEDGE_VECTOR_PROVIDER", "pgvector").lower() == "pgvector"
 
     def _chunks(self, rows):
         docs = []
@@ -250,7 +213,7 @@ class KnowledgeIngestionService:
                         "title": row.title,
                         "project_path": row.project_path,
                         "source_ref": row.source_ref or "",
-                        # Canonical common entities are serialized so FAISS metadata
+                        # Canonical common entities are serialized so vector metadata
                         # remains portable while preserving cross-source lineage.
                         "entities_json": json.dumps(self._metadata_entities(row), ensure_ascii=False),
                     },
@@ -280,11 +243,9 @@ class KnowledgeIngestionService:
             raise ValueError("Embedding count mismatch")
         records = [VectorDocument(d.metadata["chunk_id"], d.page_content, d.metadata, v)
                    for d, v in zip(docs, embeddings)]
-        fallback = FaissVectorStore("knowledge_ingestion", project_path)
-        fallback.replace(records, revision)
         primary.replace(records, revision)
-        self._snapshots[project_path] = (revision, fallback)
-        return primary, fallback
+        self._snapshots[project_path] = revision
+        return primary
 
     def _search_pg(self, db, query, top_k, project_path):
         with self._lock:
@@ -294,10 +255,10 @@ class KnowledgeIngestionService:
             docs = self._chunks(rows)
             revision = self._revision(docs)
             snapshot = self._snapshots.get(project_path)
-            if snapshot is None or snapshot[0] != revision:
-                primary, fallback = self._sync_vectors(project_path, revision, docs)
+            if snapshot is None or snapshot != revision:
+                primary = self._sync_vectors(project_path, revision, docs)
             else:
-                primary, fallback = self._primary(project_path), snapshot[1]
+                primary = self._primary(project_path)
             embedding = self.embeddings.embed_query(query)
             k = max(1, min(int(top_k), 10))
             identifiers = {x.casefold() for x in re.findall(r"[A-Za-z_][\w]*\.[A-Za-z_][\w]*|/[A-Za-z_][\w/]*", query)}
@@ -308,28 +269,15 @@ class KnowledgeIngestionService:
             candidate_k = len(docs) if identifiers and any(exact_mapping(d) for d in docs) else k
             candidate_k = max(k, candidate_k)
             try:
-                hits, provider = FallbackVectorSearch(primary, fallback).search(embedding, candidate_k, revision)
+                hits = primary.search(embedding, candidate_k, revision)
             except StaleIndexError:
-                primary, fallback = self._sync_vectors(project_path, revision, docs)
-                hits, provider = FallbackVectorSearch(primary, fallback).search(embedding, candidate_k, revision)
+                primary = self._sync_vectors(project_path, revision, docs)
+                hits = primary.search(embedding, candidate_k, revision)
             pairs = [(Document(page_content=h.content, metadata=h.metadata), h.score) for h in hits]
             pairs.sort(key=lambda pair: (not exact_mapping(pair[0]), pair[1]))
             result = self._format_results(query, project_path, pairs[:k])
-            result["vector_provider"] = provider
+            result["vector_provider"] = "pgvector"
             return result
-
-    def _load_vector(self, project_path: str):
-        folder = self.index_root / self._project_key(project_path)
-        if not (folder / "index.faiss").exists():
-            return None
-        try:
-            vector = FAISS.load_local(
-                str(folder), self.embeddings, allow_dangerous_deserialization=True
-            )
-            self._vectors[project_path] = vector
-            return vector
-        except Exception:
-            return None
 
     @staticmethod
     def _decode_entities(value: Any) -> dict:
@@ -469,10 +417,3 @@ class KnowledgeIngestionService:
             "metadata": metadata, "status": row.status,
             "created_at": row.created_at.isoformat() if row.created_at else None,
         }
-
-    @staticmethod
-    def _project_key(project_path: str) -> str:
-        name = Path(project_path).name or "project"
-        digest = hashlib.sha1(project_path.encode()).hexdigest()[:10]
-        safe = re.sub(r"[^a-zA-Z0-9_.-]", "-", name)
-        return f"{safe}-{digest}"

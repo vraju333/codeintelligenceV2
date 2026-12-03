@@ -1,25 +1,39 @@
 import unittest
+from unittest.mock import MagicMock
 from sqlalchemy.exc import DBAPIError
-from services.retrieval.vector_store import FallbackVectorSearch, StaleIndexError, vector_literal, validate_scope
-
-class Store:
-    def __init__(self, result=None, error=None):
-        self.result, self.error, self.calls = result, error, 0
-    def search(self, *args):
-        self.calls += 1
-        if self.error: raise self.error
-        return self.result
+from services.retrieval.vector_store import PgVectorStore, StaleIndexError, vector_literal, validate_scope
 
 class Tests(unittest.TestCase):
-    def test_empty_no_fallback(self):
-        f = Store(['wrong']); self.assertEqual(FallbackVectorSearch(Store([]),f).search([],1,'r'),([], 'pgvector')); self.assertEqual(f.calls,0)
-    def test_connection_fallback(self):
-        e = DBAPIError('select',{},Exception(),connection_invalidated=True)
-        self.assertEqual(FallbackVectorSearch(Store(error=e),Store(['hit'])).search([],1,'r'),(['hit'],'faiss'))
-    def test_stale_no_fallback(self):
-        with self.assertRaises(StaleIndexError): FallbackVectorSearch(Store(error=StaleIndexError()),Store([])).search([],1,'r')
-    def test_sql_error_no_fallback(self):
-        with self.assertRaises(DBAPIError): FallbackVectorSearch(Store(error=DBAPIError('select',{},Exception())),Store([])).search([],1,'r')
+    def setUp(self):
+        self.engine = MagicMock()
+        self.conn = self.engine.begin.return_value.__enter__.return_value
+        self.store = PgVectorStore(self.engine, 'jira', 'project-a')
+        self.embedding = [0.0] * 384
+
+    def test_empty(self):
+        self.conn.execute.return_value.scalar_one_or_none.return_value = 'r'
+        self.conn.execute.return_value.all.return_value = []
+        self.assertEqual(self.store.search(self.embedding, 1, 'r'), [])
+        for call in self.conn.execute.call_args_list:
+            self.assertEqual(call.args[1]['project'], 'project-a')
+            self.assertEqual(call.args[1]['collection'], 'jira')
+
+    def test_connection_error(self):
+        self.conn.execute.side_effect = DBAPIError('select', {}, OSError(), connection_invalidated=True)
+        with self.assertRaises(DBAPIError):
+            self.store.search(self.embedding, 1, 'r')
+
+    def test_stale(self):
+        self.conn.execute.return_value.scalar_one_or_none.return_value = 'old'
+        with self.assertRaises(StaleIndexError):
+            self.store.search(self.embedding, 1, 'r')
+        self.conn.execute.assert_called_once()
+
+    def test_sql_error(self):
+        self.conn.execute.side_effect = DBAPIError('select', {}, ValueError())
+        with self.assertRaises(DBAPIError):
+            self.store.search(self.embedding, 1, 'r')
+
     def test_validation(self):
         with self.assertRaises(ValueError): vector_literal([float('nan')],1)
         with self.assertRaises(ValueError): vector_literal([1],2)

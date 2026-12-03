@@ -66,7 +66,6 @@ class Settings:
     FIELD_SYNC_KNOWLEDGE_ENABLED = os.getenv("FIELD_SYNC_KNOWLEDGE_ENABLED", "false").lower() == "true"
 
     # Phase 8 Enterprise Hybrid RAG. pgvector uses the existing PostgreSQL instance.
-    PHASE8_VECTOR_BACKEND = os.getenv("PHASE8_VECTOR_BACKEND", "pgvector").strip().lower()
     PHASE8_EMBEDDING_MODEL = os.getenv("PHASE8_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 
 

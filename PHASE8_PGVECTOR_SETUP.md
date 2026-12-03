@@ -1,6 +1,6 @@
 # Phase 8 - PostgreSQL + pgvector
 
-Phase 8 no longer uses FAISS as its production vector store. It uses the existing PostgreSQL server with the pgvector extension, BM25 lexical retrieval, metadata filtering and deterministic reranking.
+All semantic vector retrieval uses PostgreSQL. It uses the existing PostgreSQL server with the pgvector extension, BM25 lexical retrieval, metadata filtering and deterministic reranking.
 
 ## Prerequisite
 
@@ -10,7 +10,6 @@ Configure `.env`:
 
 ```env
 POSTGRES_DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/codeintelligence
-PHASE8_VECTOR_BACKEND=pgvector
 PHASE8_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 ```
 
@@ -23,6 +22,6 @@ PHASE8_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 3. `POST /api/enterprise-rag/rebuild`
 4. `POST /api/enterprise-rag/search` with `{ "query": "GPA promotion", "top_k": 10 }`.
 
-Expected retrieval strategy: `HYBRID_PGVECTOR_BM25_METADATA_RERANK` and `faiss_used: false`.
+Expected retrieval strategy: `HYBRID_PGVECTOR_BM25_METADATA_RERANK`.
 
-The older FAISS-based endpoints remain in the project for backward compatibility during migration, but Phase 8 does not call them.
+JIRA, knowledge ingestion, source code and scenario registry use pgvector exclusively. PostgreSQL connectivity is required; vector search errors are not replaced by local vector results.

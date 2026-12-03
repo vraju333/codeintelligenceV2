@@ -50,6 +50,8 @@ Question: ''' + json.dumps(query)
             raise ValueError('Unverified symbol')
         if intent == 'GIT_HISTORY' and '.' in symbol:
             raise ValueError('Qualified Git history is not supported by this route')
+    elif intent == "OTHER":
+        symbol = None
     elif symbol is not None:
         raise ValueError('Unexpected symbol')
     page_match = re.search(r'\bpage\s+(\d{1,6})\s*[.!?]?$',query,re.I)
@@ -93,7 +95,21 @@ def classify(query, invoke=None, *, project_scope=None):
             return result
         except Exception as exc:
             # Do not log prompts, model output, credentials or exception bodies.
-            log.warning("Intent classification attempt=%d failure=%s", attempt + 1, type(exc).__name__)
+            safe_errors = {
+                "Expected JSON text",
+                "Invalid intent schema",
+                "Unverified symbol",
+                "Qualified Git history is not supported by this route",
+                "Unexpected symbol",
+                "Explicit ticket analysis intent mismatch",
+            }
+            if isinstance(exc, json.JSONDecodeError):
+                reason = "Invalid JSON response"
+            elif type(exc) is ValueError and str(exc) in safe_errors:
+                reason = str(exc)
+            else:
+                reason = type(exc).__name__
+            log.warning("Intent classification attempt=%d failure=%s", attempt + 1, reason)
             if attempt == 0:
                 time.sleep(0.25)
             else:

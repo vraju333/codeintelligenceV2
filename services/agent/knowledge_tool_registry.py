@@ -121,7 +121,7 @@ class KnowledgeToolRegistry:
                     "Retrieve exact Java class/method signatures and method bodies from the active Java project. "
                     "Use for exact class names, method signatures, implementations, execution flow and source paths. "
                     "Uses Phase 8 PostgreSQL pgvector + BM25 for discovery, and verifies exact symbols "
-                    "against current local Java source; never uses legacy FAISS."
+                    "against current local Java source."
                 ),
             ),
             StructuredTool.from_function(

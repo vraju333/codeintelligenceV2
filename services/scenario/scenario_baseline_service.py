@@ -491,12 +491,13 @@ class ScenarioBaselineService:
             raise HTTPException(status_code=404, detail="Scenario not found")
         return self.baseline_repository.find_test_baselines(db, scenario_id)
 
-    def get_jira_coverage(self, db: Session, jira_id: str):
+    def get_jira_coverage(self, db: Session, jira_id: str, project_path: str | None = None):
         jira_id = str(jira_id or "").strip().upper()
         if not jira_id:
             raise HTTPException(status_code=400, detail="JIRA ID is required")
 
-        scenarios = ScenarioService().get_all_for_active_project(db)
+        scenarios = (ScenarioService().get_all_for_active_project(db, project_path=project_path)
+                     if project_path is not None else ScenarioService().get_all_for_active_project(db))
         scenario_by_id = {scenario.id: scenario for scenario in scenarios}
         if not scenario_by_id:
             return {
@@ -629,9 +630,11 @@ class ScenarioBaselineService:
 
     def get_overview(
         self,
-        db: Session
+        db: Session,
+        project_path: str | None = None
     ):
-        scenarios = ScenarioService().get_all_for_active_project(db)
+        scenarios = (ScenarioService().get_all_for_active_project(db, project_path=project_path)
+                     if project_path is not None else ScenarioService().get_all_for_active_project(db))
         active = {
             baseline.scenario_id: baseline
             for baseline in self.baseline_repository.find_all_active(db)

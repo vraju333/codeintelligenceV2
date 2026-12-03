@@ -115,8 +115,8 @@ def jira_impact(db, jira_keys: tuple[str, ...], *, attribute: str | None = None,
             'note': 'Historical commit and Java source evidence, not current working-tree changes.'}
 
 
-def attribute_change_history(db, query: str, attribute: str, *, include_qa: bool = False) -> dict:
-    project = str(getattr(settings, 'JAVA_PROJECT_PATH', '') or '')
+def attribute_change_history(db, query: str, attribute: str, *, include_qa: bool = False, project_path: str | None = None) -> dict:
+    project = str(project_path or getattr(settings, 'JAVA_PROJECT_PATH', '') or '')
     candidates = lookup(db, attribute, project_path=project)
     verified = []
     examined = []

@@ -15,7 +15,11 @@ def test_router_dispatches_java_analyzer_before_generic_fallback():
     source = router.read_text(encoding='utf-8')
     start = source.index('def ask_knowledge_agent(')
     body = source[start:source.index('@router.post("/graph")', start)]
-    assert body.index('from services.agent.java_attribute_flow_service import answer') < body.index('result = _ask_knowledge_agent_impl(payload, db)')
+    assert body.index(
+        'from services.agent.java_attribute_flow_service import answer'
+    ) < body.index(
+        '_ask_knowledge_agent_impl(payload, db)'
+    )
     assert body.index('from services.agent.java_attribute_flow_service import answer') < body.index('from services.agent.phase2_flow_service import answer')
 
 

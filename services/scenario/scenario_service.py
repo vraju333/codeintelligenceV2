@@ -28,7 +28,9 @@ class ScenarioService:
             "project_path": settings.JAVA_PROJECT_PATH,
         }
 
-    def get_all_for_active_project(self, db: Session):
+    def get_all_for_active_project(self, db: Session, project_path: str | None = None):
+        if project_path is not None:
+            return self.repository.find_all_for_project(db, project_path)
         endpoints = EndpointFlowService().discover_endpoints()
         return self.repository.find_all_for_endpoints(db, endpoints)
 

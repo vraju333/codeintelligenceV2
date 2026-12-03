@@ -130,7 +130,7 @@ class UnifiedKnowledgeSearchService:
 
         # RAG candidates must obey the same authority scope as the resolved
         # requirement/Jira evidence.  In particular, a Jira-only project such as
-        # jira://CAS must never query the currently-open Student FAISS index.
+        # jira://CAS must never query the currently-open Student index.
         authoritative_scope = self.knowledge._project_path()
         rag = self.knowledge.search(
             db, query, top_k, project_path=authoritative_scope
