@@ -13,7 +13,7 @@ POSTGRES_DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432
 PHASE8_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 ```
 
-`DATABASE_MODE` may remain `sqlite`, `dual`, or `postgres`; Phase 8 itself always uses `POSTGRES_DATABASE_URL` for pgvector.
+`DATABASE_MODE=postgres` is required (and is the default). Application persistence and pgvector use PostgreSQL.
 
 ## Start and verify
 
