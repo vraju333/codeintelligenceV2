@@ -1065,6 +1065,9 @@ def _ask_with_presentation(payload, db):
     blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if blocked is not None:
         return blocked
+    from services.agent.requirement_history_search import matches_request, search
+    if matches_request(payload.query):
+        return timed("requirement_history_search", lambda: search(db, payload.query, payload.project_path))
     try:
         intent = timed("llm_intent", lambda: classify(payload.query, project_scope=payload.project_path))
     except Exception as exc:

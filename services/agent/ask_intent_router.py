@@ -25,7 +25,7 @@ def _classify_once(query, invoke=None):
         from services.agent.knowledge_agent_service import KnowledgeAgentService
         invoke = KnowledgeAgentService._build_model().invoke
     prompt = '''Classify the user's CodeIntelligence question, not its answer. Return only JSON with keys intent and symbol (string or null). Allowed intents:
-GIT_HISTORY: Git commits or commit history for a named unqualified code identifier, including commits without Jira IDs.
+GIT_HISTORY: Git commits or commit history for a named code identifier, including commits without Jira IDs.
 SYMBOL_JIRA_HISTORY: historical Jira issues associated with a named code identifier, including requests for their commits or historical changes. A request for Jiras related to a symbol is never an inventory.
 JIRA_INVENTORY: unfiltered list/count of indexed Jira issues in the selected project, no code identifier or other filter.
 OTHER: all other supported requests, including explicit Jira IDs, source implementation, prospective impact, mappings, QA, latest commit, baseline, current changes, composite requests.
@@ -48,8 +48,6 @@ Question: ''' + json.dumps(query)
     if intent in ('GIT_HISTORY','SYMBOL_JIRA_HISTORY'):
         if not isinstance(symbol,str) or len(symbol)>200 or not SYMBOL.fullmatch(symbol) or not re.search(r'(?<![\w$.])'+re.escape(symbol)+r'(?![\w$]|\.[\w$])',query):
             raise ValueError('Unverified symbol')
-        if intent == 'GIT_HISTORY' and '.' in symbol:
-            raise ValueError('Qualified Git history is not supported by this route')
     elif intent == "OTHER":
         symbol = None
     elif symbol is not None:
