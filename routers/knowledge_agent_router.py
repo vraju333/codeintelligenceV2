@@ -124,7 +124,8 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
 
     mapping = collect("Mapping", lambda: mapping_documents_answer(db, f"mapping documents for {attribute}", project_path=project_path))
     if isinstance(mapping, dict):
-        result["mapping_rows"] = mapping.get("mapping_rows") or []
+        from services.agent.cross_source_comparison import classify_rows
+        result["mapping_rows"] = classify_rows(mapping.get("mapping_rows") or [], attribute)
         result["mapping_documents"] = mapping.get("mapping_documents") or []
         parts.append(str(mapping.get("answer") or ""))
 
@@ -140,6 +141,17 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
                 result[key] = code[key]
         parts.append(str(code.get("answer") or ""))
 
+    from services.agent.ask_mapping_documents_service import mapping_comparison_intent
+    if mapping_comparison_intent(query):
+        from services.agent.cross_source_comparison import compare
+        from services.agent.ask_jira_requirement_service import jira_requirement_only_answer
+        requirements = [collect("Indexed requirement", lambda key=key: jira_requirement_only_answer(db, key, project_path)) for key in result.get("verified_change_jiras", [])]
+        result["requirement_evidence"] = [r for r in requirements if isinstance(r, dict) and r.get("status") == "FOUND"]
+        changes = [c for e in (code or {}).get("evidence", []) for c in e.get("semantic_changes", [])]
+        result["constraint_comparisons"] = compare(result.get("mapping_rows", []), changes, result["requirement_evidence"])
+        parts.extend(r["answer"] for r in result["requirement_evidence"])
+        parts.extend(f"{c['status']}: {c['mapping_rule']} vs historical code {c['historical_code_rule']} ({c['provenance']})" for c in result["constraint_comparisons"])
+        parts.append("Comparison is limited to recognized letter-count constraints in historical commits; current working-tree consistency and other rules are not verified.")
     # Predictive questions need current-source candidates even without historical Git evidence.
     # Keep them separate from attribute_verified_paths and execution evidence.
     if re.search(r"\b(?:if i change|if we change|what if|could be affected|might be affected|potential(?:ly)? affected)\b", query, re.I):
@@ -484,6 +496,8 @@ def _requested_evidence(query: str) -> set[str]:
         "test": r"\b(?:tests?|testing|qa|coverage|regression|test\s+cases?)\b",
         "release": r"\b(?:releases?|versions?|baselines?|history|historical)\b",
     }
+    if re.search(r"\b(?:complete|full|end.to.end)\s+traceability\b", query, re.I):
+        return set(terms)
     return {key for key, pattern in terms.items() if re.search(pattern, query, re.I)}
 
 
@@ -521,7 +535,7 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
             output["commit_call_paths"] = {jira: paths}
     if isinstance(trace, dict) and isinstance(paths, dict):
         engineering = fetch("Engineering evidence", lambda: jira_impact(
-            db, (jira,), include_qa=False, project_path=project,
+            db, (jira,), include_qa=bool({"test", "release"} & requested), project_path=project,
             precomputed={jira: {"trace": trace, "commit_paths": paths}}))
         if isinstance(engineering, dict):
             output["engineering_evidence"] = engineering
@@ -537,12 +551,21 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
             answers.append(format_commit_paths(paths))
 
     attribute = detect_attribute(query)
+    if "jira" in requested or "mapping" in requested:
+        from services.agent.ask_jira_requirement_service import jira_requirement_only_answer
+        requirement = fetch("Indexed requirement", lambda: jira_requirement_only_answer(db, jira, project))
+        if isinstance(requirement, dict):
+            output["requirement_evidence"] = requirement
+            answers.append(requirement.get("answer", ""))
+            if not attribute and len(requirement.get("related_attributes", [])) == 1:
+                attribute = detect_attribute(requirement["related_attributes"][0])
     if "mapping" in requested and attribute:
         from services.agent.ask_mapping_documents_service import mapping_documents_answer
         mapping = fetch("Mapping", lambda: mapping_documents_answer(db, f"mapping documents for {attribute}", project_path=project))
         if isinstance(mapping, dict):
             output["mapping_rows"] = mapping.get("mapping_rows") or []
             output["mapping_documents"] = mapping.get("mapping_documents") or []
+            answers.append(str(mapping.get("answer") or ""))
     if project and ("test" in requested or "release" in requested):
         qa = fetch("Imported QA", lambda: TestSuiteService().search(db, project_path=project, jira=jira, limit=500))
         if isinstance(qa, dict):
@@ -1065,6 +1088,11 @@ def _ask_with_presentation(payload, db):
     blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if blocked is not None:
         return blocked
+    from services.agent.ask_mapping_documents_service import mapping_comparison_intent, extract_attribute
+    if mapping_comparison_intent(payload.query) and extract_attribute(payload.query):
+        return timed("cross_source_comparison", lambda: combined_attribute_impact(db, payload.query, extract_attribute(payload.query), project_path=payload.project_path))
+    if re.search(r"\b(?:complete|full|end.to.end)\s+traceability\b", payload.query, re.I) and _canonical_jira(payload.query):
+        return timed("complete_jira_traceability", lambda: _jira_combined_evidence(db, payload.query, _canonical_jira(payload.query), _requested_evidence(payload.query), payload.project_path))
     from services.agent.requirement_history_search import matches_request, search
     if matches_request(payload.query):
         return timed("requirement_history_search", lambda: search(db, payload.query, payload.project_path))

@@ -4,7 +4,48 @@ import subprocess
 from time import monotonic
 from pathlib import Path
 from datetime import datetime, timezone
-from services.agent.history_precision import aliases, clean_matches, rank
+from services.agent.history_precision import aliases, clean_matches, rank, commit_priority, ordered_matches, evidence_priority
+
+
+def nested_matches(project, sha, matches, symbol, deadline, sources=None):
+    """Resolve nested syntax ownership on demand against historical source.
+
+    V3 postings remain unchanged. Fail closed on timeout rather than claiming
+    an unverified nested match.
+    """
+    if len(symbol.split('.')) <= 2:
+        return clean_matches(list(dict.fromkeys(matches)), symbol)
+    from services.agent.historical_structure import annotate
+    owner = next((p for p in symbol.split('.')[:-1] if p[:1].isupper()), '')
+    paths = sorted({p for p, _, _ in matches if Path(p).stem == owner})
+    if not paths:
+        return []
+    def bounded_git(project, *args):
+        remaining = deadline - monotonic()
+        if remaining < 0.1:
+            raise subprocess.TimeoutExpired(args, 0)
+        return subprocess.run(['git','-C',str(project),*args], capture_output=True,
+                              check=True, timeout=min(5,remaining)).stdout.decode('utf-8','replace')
+    diff = bounded_git(project,'show','--format=','--no-ext-diff','--no-renames','--unified=0',sha,'--',*paths)
+    verified = [(p,h,l) for p,h,l in annotate(project,sha,diff,bounded_git,source_spans=(lambda rev,path: sources.load(rev,path,qualified=True,deadline=deadline)) if sources else None,qualified=True)
+                if '[CI_AST_OWNER:'+symbol+']' in h]
+    return clean_matches(verified,symbol)
+
+
+def checked_candidates(project, raw, symbol, warnings):
+    """Retain completed candidates when historical verification is interrupted."""
+    from services.agent.history_batch import HistoricalSources
+    deadline = monotonic() + 20
+    with HistoricalSources(project) as sources:
+        for sha, entry in raw.items():
+            try:
+                cleaned = nested_matches(project, sha, entry[-1], symbol, deadline, sources)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                warnings.append(f'Historical verification incomplete at {sha}: {exc}. Counts cover checked candidates only.')
+                if isinstance(exc, subprocess.TimeoutExpired) or monotonic() >= deadline:
+                    break
+                continue
+            yield sha, entry, cleaned
 
 
 def requested_symbol(query):
@@ -36,9 +77,7 @@ def git_only_answer(query, project, symbol):
         return result
     if not project or not Path(project).is_dir():
         return finish('PROJECT_UNAVAILABLE', 'Select an accessible local Git repository.')
-    # Do not pretend changed-line token matches prove method-body ownership.
-    if re.search(r'\b(?:method[- ]body|body of|inside)\b', query, re.I):
-        return finish('SEARCH_INCOMPLETE', 'Method-body ownership is not yet indexed. General Git changed-line history is available; method-body verification requires Phase 15.2.')
+    body_only = bool(re.search(r'\b(?:method[- ]body|body of|inside)\b', query, re.I))
     trace = JiraCommitTraceService(project)
     lines = [f'Git changed-line matches for {symbol}, including commits without JIRA IDs.']
     key = location(project)
@@ -57,12 +96,12 @@ def git_only_answer(query, project, symbol):
                     entry = raw.setdefault(sha, [subject, stamp, []])
                     entry[2].append((path,hunk,line))
             candidates = []
-            for sha,(subject,stamp,matches) in raw.items():
-                cleaned = clean_matches(list(dict.fromkeys(matches)),symbol)
+            for sha,(subject,stamp,matches),cleaned in checked_candidates(project,raw,symbol,result["evidence_warnings"]):
+                if body_only: cleaned = [m for m in cleaned if m[3]=='AST_METHOD_BODY_CHANGE']
                 if not cleaned: continue
                 priority = min(rank(m[3]) for m in cleaned)
                 candidates.append((priority, -(stamp or 0), sha, subject, stamp, cleaned))
-            candidates.sort(key=lambda c:c[:3])
+            candidates.sort(key=lambda c:(commit_priority(c[3], c[5]), c[1], c[2]))
             result['secondary_commit_count'] = sum(c[0]>=2 for c in candidates)
             result['test_only_commit_count'] = sum(c[0]==3 for c in candidates)
             primary = [c for c in candidates if c[0]<3]
@@ -72,7 +111,7 @@ def git_only_answer(query, project, symbol):
             result['pagination']=dict(page=page,page_size=50,total_commits=len(primary),total_pages=(len(primary)+49)//50,has_next=offset+50<len(primary))
             for priority,_,sha,subject,stamp,matches in primary[offset:offset+50]:
                 c = dict(sha=sha,subject=subject,committed_at=datetime.fromtimestamp(stamp,timezone.utc).isoformat() if stamp is not None else None,changed_files=[],symbol_matches={}, evidence_rank=priority)
-                for path,hunk,line,kind in matches[:500]:
+                for path,hunk,line,kind in ordered_matches(matches)[:500]:
                     if path not in c['symbol_matches']: c['changed_files'].append(path)
                     c['symbol_matches'].setdefault(path,[]).append(dict(hunk=hunk,line=line,evidence_type=kind))
                 by_sha[sha]=c
@@ -91,7 +130,10 @@ def git_only_answer(query, project, symbol):
             lines.append(path)
             lines.extend(m['line'] for m in matches[:8])
     lines.extend(result['evidence_warnings'])
-    lines.append('Scope: reachable non-merge commits; production candidates ranked before references. Test/mock/benchmark-only commits excluded: '+str(result.get('test_only_commit_count',0))+'. Not resolved symbol identity or verified behavioural impact.')
+    lines.append('Scope: reachable non-merge commits; production candidates ranked before references; migration/refactoring titles are lower-priority hints within each evidence tier. Test/mock/benchmark-only commits excluded: '+str(result.get('test_only_commit_count',0))+'. Not resolved symbol identity or verified behavioural impact.')
+    if body_only:
+        lines.append('Syntax ownership is limited to parsed Java, Scala and Python methods; same-line bodies and parse failures are not fully covered; nested Java/Scala ownership is checked on demand.')
+        if not commits: return finish('SEARCH_INCOMPLETE', '\n'.join(lines))
     if not commits: lines.append('No matching commits returned within this search scope.')
     return finish('SEARCH_INCOMPLETE' if result['evidence_warnings'] else ('FOUND' if commits else 'NOT_FOUND'),'\n'.join(lines))
 
@@ -144,17 +186,16 @@ def answer(db, query, project):
                     if issue_keys(subject):
                         raw.setdefault(sha,[subject,[]])[1].append((path,hunk,line))
             candidates = {}
-            for sha,(subject,matches) in raw.items():
-                cleaned = clean_matches(list(dict.fromkeys(matches)),symbol)
+            for sha,(subject,matches),cleaned in checked_candidates(project,raw,symbol,result["evidence_warnings"]):
                 if cleaned:
-                    candidates[sha]=[subject,min(rank(m[3]) for m in cleaned),cleaned[:500]]
+                    candidates[sha]=[subject,min(rank(m[3]) for m in cleaned),ordered_matches(cleaned)]
             # Test-only commits are not primary engineering impact results.
             # Git timestamps, not database insertion order, determine recency.
             dates = {}
             for record in git(project, 'log', '--all', 'HEAD', '--no-merges', '--format=%H%x09%ct').splitlines():
                 sha, sep, stamp = record.partition('\t')
                 if sep and stamp.isdigit(): dates[sha] = int(stamp)
-            primary = sorted(((sha,v) for sha,v in candidates.items() if v[1]<3), key=lambda item:(item[1][1], -dates.get(item[0],0), item[0]))
+            primary = sorted(((sha,v) for sha,v in candidates.items() if v[1]<3), key=lambda item:(commit_priority(item[1][0], item[1][2]), -dates.get(item[0],0), item[0]))
             result['test_only_commit_count'] = sum(v[1]==3 for v in candidates.values())
             result['primary_candidate_commit_count'] = len(primary)
             offset = (page-1)*page_size
@@ -177,19 +218,19 @@ def answer(db, query, project):
         seen = set()
         matches = matches_by_sha[sha]
         if len(matches)>500: result['evidence_warnings'].append('Evidence lines limited for '+sha)
-        for path,hunk,line,kind in matches[:500]:
+        for path,hunk,line,kind in ordered_matches(matches)[:500]:
             if (path,hunk,line) in seen: continue
             seen.add((path,hunk,line))
             files.setdefault(path,[]).append({'hunk':hunk,'line':line,'evidence_type':kind})
         if not files:
             continue
-        commit = {'committed_at':datetime.fromtimestamp(dates[sha], timezone.utc).isoformat() if sha in dates else None, 'sha':sha,'subject':subject,'changed_files':list(files),'symbol_matches':files, **trace.repository_links(sha,subject)}
+        commit = {'committed_at':datetime.fromtimestamp(dates[sha], timezone.utc).isoformat() if sha in dates else None, 'sha':sha,'subject':subject,'changed_files':list(files),'symbol_matches':files, 'evidence_rank':min(rank(m[3]) for m in matches), **trace.repository_links(sha,subject)}
         for key in keys:
             group = result['git_commit_evidence'].setdefault(key,{'commits':[],'status':'SYMBOL_CHANGED_LINE_MATCH'})
             group['commits'].append(commit)
             row = rows.get(key)
             if not any(j['jira_id'] == key for j in result['jiras']):
-                result['jiras'].append({'jira_id':key,'title':row.title if row else subject,'metadata_available':bool(row), 'evidence_type':min((m['evidence_type'] for ms in files.values() for m in ms),key=rank)})
+                result['jiras'].append({'jira_id':key,'title':row.title if row else subject,'metadata_available':bool(row), 'evidence_type':min((m['evidence_type'] for ms in files.values() for m in ms),key=evidence_priority)})
             lines.append(f'{key} — {subject} — {sha}')
             if commit.get('url'): lines.append(commit['url'])
             for path,matches in files.items():
@@ -218,7 +259,7 @@ def answer(db, query, project):
     lines.append(f"Page {page} of {result['pagination']['total_pages']}; {len(records)} of {result['primary_candidate_commit_count']} matching commits.")
     lines.append(f"Test-only candidate commits excluded from primary results: {result['test_only_commit_count']}.")
     lines.extend(result['evidence_warnings'])
-    lines.append('Indexed non-merge commits with issue keys in their subjects only. Method identity, callers and regression execution not verified. Qualified searches require symbol evidence in the owning file; nested symbol identity is not verified.')
-    if not result['jiras'] and result['primary_candidate_commit_count']: return finish('PAGE_EMPTY', 'No results on this page. Request page 1.')
+    lines.append('Indexed non-merge commits with issue keys in their subjects only. Method identity, callers and regression execution not verified. Qualified searches require symbol evidence in the owning file; nested Java/Scala syntax ownership is checked on demand; overload and semantic identity are not verified.')
+    if not result['jiras'] and result['primary_candidate_commit_count'] and not result['evidence_warnings']: return finish('PAGE_EMPTY', 'No results on this page. Request page 1.')
     if not result['jiras']: lines.append('No primary production JIRA matches within indexed coverage; test-only references may exist.')
-    return finish('FOUND' if result['jiras'] else ('SEARCH_INCOMPLETE' if result['evidence_warnings'] else 'NOT_FOUND'), '\n'.join(lines))
+    return finish('SEARCH_INCOMPLETE' if any(w.startswith('Historical verification incomplete') for w in result['evidence_warnings']) else ('FOUND' if result['jiras'] else ('SEARCH_INCOMPLETE' if result['evidence_warnings'] else 'NOT_FOUND')), '\n'.join(lines))

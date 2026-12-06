@@ -39,15 +39,23 @@ def classify(path, hunk, line, symbol):
         return None
     names = {name} if owner else aliases(name)
     match = re.compile(r'(?<![\w$])(?:'+ '|'.join(map(re.escape,sorted(names)))+r')(?![\w$])')
-    if not match.search(body):
+    code = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', " ", body)
+    if hunk == "[CI_RENAME]":
+        if not match.search(body) and PurePosixPath(path).stem != name: return None
+        kind = "FILE_RENAME_REFERENCE"
+    elif re.search(r"\[CI_AST_BODY:"+re.escape(name)+r"\]", hunk) and (len(parts)<=2 or "[CI_AST_OWNER:"+symbol+"]" in hunk):
+        kind = "AST_METHOD_BODY_CHANGE"
+    elif not match.search(body):
         if name[:1].isupper() and PurePosixPath(path).stem == name and not owner:
             kind = 'CLASS_FILE_CHANGE'
         elif re.search(r'\b'+re.escape(name)+r'\s*\(', hunk.split('@@')[-1]):
             kind = 'METHOD_CONTEXT_CANDIDATE'
         else:
             return None
-    elif re.search(r'(?<![\w$])'+re.escape(name)+r'\s*(?:[+*/%-]?=(?!=)|\+\+|--)',body):
-        kind = 'ASSIGNMENT_CANDIDATE'
+    elif re.search(r'(?<![\w$])'+re.escape(name)+r'\s*(?:[+*/%-]?=(?!=|>)|\+\+|--)', code):
+        kind = 'LOCAL_DECLARATION_CANDIDATE' if re.search(r'\b(?:val|var|long|int|boolean|String|double|float|short|byte)\s+'+re.escape(name)+r'\s*=', code) else 'ASSIGNMENT_CANDIDATE'
+    elif match.search(body) and not match.search(code):
+        kind = 'STRING_REFERENCE'
     elif re.search(r'\b(?:def|fun)\s+'+re.escape(name)+r'\s*\(',body) or re.search(r'\b(?:public|private|protected|static|final|override)\b[^;=]*\b'+re.escape(name)+r'\s*\(',body):
         kind = 'DECLARATION_CANDIDATE'
     elif any(re.search(r'\b'+re.escape(a)+r'\s*\(',body) for a in names-{name}):
@@ -56,7 +64,11 @@ def classify(path, hunk, line, symbol):
         kind = 'SYMBOL_REFERENCE'
     # Nested owner identity cannot be established from a zero-context diff.
     if len(parts)>2:
-        kind = 'QUALIFIED_OWNER_CANDIDATE'
+        identity = re.search(r'\[CI_AST_OWNER:([^\]]+)\]', hunk)
+        if identity:
+            if identity.group(1) != symbol: return None
+        else:
+            kind = 'QUALIFIED_OWNER_CANDIDATE'
     return kind if scope(path)=='PRODUCTION' else scope(path)+'_REFERENCE'
 
 
@@ -78,5 +90,31 @@ def clean_matches(matches, symbol):
 def rank(kind):
     if kind.startswith(('TEST_','MOCK_','BENCHMARK_')): return 3
     if kind in {'ASSIGNMENT_CANDIDATE','DECLARATION_CANDIDATE','CLASS_FILE_CHANGE'}: return 0
+    if kind == 'LOCAL_DECLARATION_CANDIDATE': return 1
+    if kind=='AST_METHOD_BODY_CHANGE': return 0
     if kind=='METHOD_CONTEXT_CANDIDATE': return 1
     return 2
+
+
+def evidence_priority(kind):
+    """Fine-grained ordering within the existing primary/secondary scope."""
+    return (rank(kind), {
+        'AST_METHOD_BODY_CHANGE': 0, 'ASSIGNMENT_CANDIDATE': 1,
+        'DECLARATION_CANDIDATE': 2, 'CLASS_FILE_CHANGE': 3,
+        'LOCAL_DECLARATION_CANDIDATE': 0, 'METHOD_CONTEXT_CANDIDATE': 1,
+        'ACCESSOR_REFERENCE': 0, 'SYMBOL_REFERENCE': 1,
+        'QUALIFIED_OWNER_CANDIDATE': 2, 'FILE_RENAME_REFERENCE': 3,
+        'STRING_REFERENCE': 4,
+    }.get(kind, 5))
+
+
+def commit_priority(subject, matches):
+    """Migration titles are hints, not proof of behavior preservation."""
+    best = min((evidence_priority(m[3]) for m in matches))
+    migration = bool(re.search(r'\b(?:move|moves|moved|migrate|migration|rename|renaming|refactor|refactoring|cleanups?)\b', subject, re.I))
+    return (best[0], int(migration), best[1])
+
+
+def ordered_matches(matches):
+    # Stable ordering preserves original order within each evidence category.
+    return sorted(matches, key=lambda m: evidence_priority(m[3]))

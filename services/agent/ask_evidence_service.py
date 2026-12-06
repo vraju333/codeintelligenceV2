@@ -87,7 +87,9 @@ def _summary(report: dict, *, attribute: str | None = None, include_qa: bool = F
     if attribute and not changed:
         lines.append(f'No commit-scoped {CONSTANTS.get(attribute, attribute)} validation modification verified for this JIRA.')
     lines.append('Affected Java methods: ' + (', '.join(methods) or 'not independently resolved'))
-    lines.append('Attribute-verified API paths: ' + (', '.join(paths) or 'none established'))
+    lines.append(('Attribute-verified API paths: ' if attribute else 'Source-verified method call paths: ') + (', '.join(paths) or 'none established'))
+    if attribute:
+        lines.append('API verification scope: attribute-associated static method call paths only; field-level dataflow and runtime execution are not verified.')
     if candidate_paths:
         lines.append('Unverified attribute-to-API candidates: ' + ', '.join(sorted({p['endpoint'] for p in candidate_paths})))
     if include_qa:

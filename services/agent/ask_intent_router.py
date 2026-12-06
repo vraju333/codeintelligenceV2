@@ -20,6 +20,23 @@ class Intent:
         return asdict(self)
 
 
+def explicit_history(query):
+    """Recognize only narrow, complete historical-query templates."""
+    page_match = re.search(r'\bpage\s+(\d{1,6})\s*[.!?]?$', query, re.I)
+    page = max(1, int(page_match.group(1))) if page_match else 1
+    body = (query[:page_match.start()] if page_match else query).strip().rstrip('.!?').strip()
+    patterns = (
+        ('GIT_HISTORY', r'find all historical git commits related to (?P<symbol>'+SYMBOL.pattern+r')'),
+        ('SYMBOL_JIRA_HISTORY', r'find historical jiras related to (?P<symbol>'+SYMBOL.pattern+r')'),
+        ('SYMBOL_JIRA_HISTORY', r'find historical changes to the (?P<symbol>'+SYMBOL.pattern+r') attribute, excluding test-only references'),
+    )
+    for intent, pattern in patterns:
+        match = re.fullmatch(pattern, body, re.I | re.ASCII)
+        if match and len(match['symbol']) <= 200:
+            return Intent(intent, match['symbol'], page)
+    return None
+
+
 def _classify_once(query, invoke=None):
     if invoke is None:
         from services.agent.knowledge_agent_service import KnowledgeAgentService
@@ -69,6 +86,9 @@ def safe_fallback(query):
     return None
 
 def classify(query, invoke=None, *, project_scope=None):
+    explicit = explicit_history(query)
+    if explicit is not None:
+        return explicit
     # No shared cache for implicit/default project or injected test providers.
     key = (str(project_scope), query) if project_scope and invoke is None else None
     if key:

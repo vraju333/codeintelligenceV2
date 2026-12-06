@@ -23,3 +23,5 @@ PyYAML>=6.0.2
 # Phase 6 Java concrete syntax tree parser
 tree-sitter>=0.23,<0.26
 tree-sitter-java>=0.23
+
+tree-sitter-scala>=0.23

@@ -37,7 +37,7 @@ def unique_cases(records):
     groups = defaultdict(list)
     for c in records:
         if c.get('test_id'):
-            groups[str(c['test_id']).strip().casefold()].append(c)
+            groups[(str(c.get('jira') or '').upper(), str(c['test_id']).strip().casefold())].append(c)
     output = []
     for _, copies in sorted(groups.items()):
         first = copies[0]

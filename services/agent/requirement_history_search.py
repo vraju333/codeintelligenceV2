@@ -26,6 +26,7 @@ def search(db,query,project):
         title=terms(row.title); body=terms(row.requirement)
         overlap=q & (title|body)
         if not overlap or len(overlap)<min(2,len(q)): continue
+        if {"country", "code"} <= q and "country" not in overlap: continue
         score=2*len(q&title)+len(overlap)
         ranked.append((score,row.jira_id,row,overlap))
     ranked.sort(key=lambda x:(-x[0],x[1]))
