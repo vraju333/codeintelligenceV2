@@ -64,7 +64,7 @@ class AttributeImpactService:
             matched_classes = sorted(flow_classes.intersection(impacted_classes))
             matched_methods = sorted(set(flow_methods).intersection(direct_methods))
 
-            if not matched_classes and not matched_methods:
+            if not matched_methods:
                 continue
 
             score = len(matched_classes) * 3 + len(matched_methods) * 5
@@ -289,18 +289,7 @@ class AttributeImpactService:
                 "methods": methods,
             })
 
-        confidence_score = min(
-            95,
-            (35 if occurrences else 0)
-            + (30 if endpoints else 0)
-            + (20 if scenarios else 0)
-            + min(10, len(direct_methods)),
-        )
-        confidence_level = (
-            "HIGH" if confidence_score >= 75
-            else "MEDIUM" if confidence_score >= 45
-            else "LOW"
-        )
+        confidence_level = "STATIC_METHOD_CANDIDATES" if endpoints else ("SOURCE_REFERENCES_ONLY" if occurrences else "NO_SOURCE_EVIDENCE")
 
         historical_traceability = []
         for scenario in scenarios:
@@ -360,7 +349,8 @@ class AttributeImpactService:
                 "tokens": sorted(domain_tokens),
             },
             "confidence": {
-                "score": confidence_score,
+                "score": None,
+                "calibrated": False,
                 "level": confidence_level,
             },
             "analysis_basis": {

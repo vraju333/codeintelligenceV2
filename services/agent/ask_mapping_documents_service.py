@@ -35,7 +35,7 @@ def mapping_comparison_intent(query: str) -> bool:
     q = query or ''
     has_mapping = bool(MAPPING.search(q) or re.search(r'\b(xml|workbook|excel)\b', q, re.I))
     has_code = bool(re.search(r'\b(java|code|validation|regex|implementation|service)\b', q, re.I))
-    has_compare = bool(re.search(r'\b(compare|comparison|match|matches|consistent|consistency|mismatch|discrepancy|align|same|different|versus|vs)\b', q, re.I))
+    has_compare = bool(re.search(r'\b(compare|comparison|match|matches|consistent|consistency|mismatches?|mismatch|discrepanc(?:y|ies)|conflicts?|conflicting|inconsisten(?:t|cy|cies)|contradict(?:s|ion|ions)?|align|same|different|versus|vs)\b', q, re.I))
     return has_mapping and has_code and has_compare
 
 

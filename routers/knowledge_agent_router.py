@@ -54,13 +54,20 @@ def format_qa_evidence(records: dict, db: Session | None = None, project: str = 
         for execution in query.order_by(SdlcTestExecution.id.desc()).all():
             if scope(execution.project_path) == scope(project):
                 latest.setdefault((execution.jira_key.upper(), execution.test_id.casefold()), execution)
+    records["execution_scope"] = "IMPORTED_DEFINITIONS_AND_SEPARATE_RECORDED_RUNS"
+    records["consolidated_test_cases"] = cases
     lines = [f"Imported QA records: {records.get('count', len(records.get('test_cases') or []))}",
              f"Unique QA cases: {len(cases)}", "Multiple sources for the same test ID are consolidated; imports do not prove execution."]
     for case in cases:
         key = (str(case.get('jira') or jira).upper(), case['test_id'].casefold())
         execution = latest.get(key)
         status = execution.status if execution else 'NOT_VERIFIED'
-        lines.append(f"- {case['test_id']}: {case.get('scenario') or ''} | input={case.get('input') or '(blank)'} | expected={case.get('expected') or ''} | execution={status}")
+        case['execution_status'] = status
+        case['execution_basis'] = 'USER_RECORDED_RUN' if execution else 'NO_RECORDED_RUN'
+        case['execution_independently_verified'] = False
+        case['recorded_execution'] = ({'status': status, 'git_revision': execution.git_revision,
+            'evidence_ref': execution.evidence_ref, 'recorded_by': execution.recorded_by} if execution else None)
+        lines.append(f"- {case['test_id']}: {case.get('scenario') or ''} | input={case.get('input') or '(blank)'} | expected={case.get('expected') or ''} | execution={status} ({case['execution_basis']})")
         lines.append('  Sources: ' + '; '.join(f"{x.get('kind')}: {x.get('filename')} ({x.get('reference')})" for x in case['sources']))
         if execution:
             lines.append(f"  Recorded evidence: {execution.evidence_ref}; recorded by {execution.recorded_by}")
@@ -142,16 +149,32 @@ def combined_attribute_impact(db: Session, query: str, attribute: str, jira: str
         parts.append(str(code.get("answer") or ""))
 
     from services.agent.ask_mapping_documents_service import mapping_comparison_intent
-    if mapping_comparison_intent(query):
+    if mapping_comparison_intent(query) or result.get("mapping_rows"):
         from services.agent.cross_source_comparison import compare
         from services.agent.ask_jira_requirement_service import jira_requirement_only_answer
         requirements = [collect("Indexed requirement", lambda key=key: jira_requirement_only_answer(db, key, project_path)) for key in result.get("verified_change_jiras", [])]
         result["requirement_evidence"] = [r for r in requirements if isinstance(r, dict) and r.get("status") == "FOUND"]
         changes = [c for e in (code or {}).get("evidence", []) for c in e.get("semantic_changes", [])]
         result["constraint_comparisons"] = compare(result.get("mapping_rows", []), changes, result["requirement_evidence"])
-        parts.extend(r["answer"] for r in result["requirement_evidence"])
+        if mapping_comparison_intent(query):
+            parts.extend(r["answer"] for r in result["requirement_evidence"])
         parts.extend(f"{c['status']}: {c['mapping_rule']} vs historical code {c['historical_code_rule']} ({c['provenance']})" for c in result["constraint_comparisons"])
-        parts.append("Comparison is limited to recognized letter-count constraints in historical commits; current working-tree consistency and other rules are not verified.")
+        result["comparison_scope"] = "HISTORICAL_LETTER_COUNT_ONLY"
+        result["current_validation_verified"] = False
+        result["comparison_status"] = ("HISTORICAL_CONFLICT_FOUND" if any(c["status"] == "LENGTH_CONFLICT" for c in result["constraint_comparisons"]) else "HISTORICAL_LENGTH_MATCH_FOUND" if result["constraint_comparisons"] else "NOT_VERIFIED")
+        if mapping_comparison_intent(query) and not result["constraint_comparisons"]:
+            parts.append("No comparable historical letter-count constraints found; consistency is not established.")
+        if result["constraint_comparisons"]:
+            parts.append("Historical comparison is limited to recognized letter-count constraints; current source is evaluated separately below.")
+        from services.agent.java_validation_history import current_rules
+        live = collect("Current validation", lambda: current_rules(project_path or settings.JAVA_PROJECT_PATH, attribute)) or []
+        result["current_rules"] = live
+        result["current_validation_verified"] = bool(live)
+        result["current_constraint_comparisons"] = compare(result.get("mapping_rows", []), [dict(kind="PATTERN_CHANGED", after=r["rule"], file=r["file"]) for r in live], [])
+        for row in result["current_constraint_comparisons"]:
+            row["current_code_rule"] = row.pop("historical_code_rule")
+            row["scope"] = "WORKING_TREE_LETTER_COUNT_ONLY"
+            parts.append(f"Current source {row['status']}: {row['mapping_rule']} vs {row['current_code_rule']}")
     # Predictive questions need current-source candidates even without historical Git evidence.
     # Keep them separate from attribute_verified_paths and execution evidence.
     if re.search(r"\b(?:if i change|if we change|what if|could be affected|might be affected|potential(?:ly)? affected)\b", query, re.I):
@@ -582,6 +605,10 @@ def _jira_combined_evidence(db: Session, query: str, jira: str, requested: set[s
             if isinstance(overview, list):
                 output["project_release_baselines"] = overview
                 output["project_release_baseline_scope"] = "ACTIVE_PROJECT_NOT_JIRA_VERIFIED"
+    from services.agent.commit_comparison import comparison_requested, compare_latest, format_comparison
+    if comparison_requested(query) and isinstance(trace, dict):
+        output["commit_comparison"] = compare_latest(trace, paths)
+        answers.insert(0, format_comparison(output["commit_comparison"]))
     output["answer"] = "\n\n".join(x for x in answers if x)
     if output.get("git_commits") or (trace or {}).get("commits") or output.get("jira_test_baselines"):
         output["status"] = "FOUND"
@@ -1088,11 +1115,18 @@ def _ask_with_presentation(payload, db):
     blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if blocked is not None:
         return blocked
+    from services.agent.java_validation_history import answer as focused_java_history
+    focused = timed("focused_java_history", lambda: focused_java_history(payload.query, payload.project_path))
+    if focused is not None:
+        return focused
     from services.agent.ask_mapping_documents_service import mapping_comparison_intent, extract_attribute
     if mapping_comparison_intent(payload.query) and extract_attribute(payload.query):
         return timed("cross_source_comparison", lambda: combined_attribute_impact(db, payload.query, extract_attribute(payload.query), project_path=payload.project_path))
     if re.search(r"\b(?:complete|full|end.to.end)\s+traceability\b", payload.query, re.I) and _canonical_jira(payload.query):
         return timed("complete_jira_traceability", lambda: _jira_combined_evidence(db, payload.query, _canonical_jira(payload.query), _requested_evidence(payload.query), payload.project_path))
+    from services.agent.commit_comparison import comparison_requested
+    if comparison_requested(payload.query) and re.search(r"\b[A-Z][A-Z0-9]+-\d+\b", payload.query):
+        return timed("jira_commit_comparison", lambda: _jira_combined_evidence(db, payload.query, _canonical_jira(payload.query), {"git"}, payload.project_path))
     from services.agent.requirement_history_search import matches_request, search
     if matches_request(payload.query):
         return timed("requirement_history_search", lambda: search(db, payload.query, payload.project_path))
@@ -1103,7 +1137,10 @@ def _ask_with_presentation(payload, db):
         return {"status":"INTENT_UNAVAILABLE", "source":"LLM_INTENT_ROUTER", "query":payload.query,
                 "answer":"Question classification failed. Check the configured LLM and retry. No evidence search was executed."}
     result = None
-    if intent.intent == "GIT_HISTORY":
+    if intent.intent in ("CURRENT_VALIDATION", "VALIDATION_HISTORY"):
+        request = ("current", intent.symbol) if intent.intent == "CURRENT_VALIDATION" else ("transition", intent.symbol, None, (intent.after, intent.after))
+        result = timed("structured_java_history", lambda: focused_java_history(payload.query, payload.project_path, request=request))
+    elif intent.intent == "GIT_HISTORY":
         result = timed("git_history", lambda: git_only_answer(payload.query, payload.project_path, intent.symbol))
     elif intent.intent == "SYMBOL_JIRA_HISTORY":
         canonical = f"Find historical JIRAs related to the {intent.symbol} attribute. Page {intent.page}"
