@@ -1,13 +1,15 @@
 """LLM-first classification; model output is never engineering evidence."""
 import json
+import os
 import re
 import logging
 import time
 from collections import OrderedDict
-from threading import RLock
+from threading import RLock, BoundedSemaphore
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass, asdict
 
-INTENTS = ('GIT_HISTORY', 'SYMBOL_JIRA_HISTORY', 'JIRA_INVENTORY', 'OTHER', 'CLARIFY', 'CURRENT_VALIDATION', 'VALIDATION_HISTORY')
+INTENTS = ('GIT_HISTORY', 'SYMBOL_JIRA_HISTORY', 'JIRA_INVENTORY', 'OTHER', 'CLARIFY', 'CURRENT_VALIDATION', 'VALIDATION_HISTORY', 'JIRA_GIT_HISTORY', 'SOURCE_REFERENCES', 'SOURCE_CALLS', 'SOURCE_IMPACT')
 SYMBOL = re.compile(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*', re.ASCII)
 
 @dataclass(frozen=True)
@@ -16,6 +18,7 @@ class Intent:
     symbol: str | None = None
     page: int = 1
     after: int | None = None
+    owner: str | None = None
 
     def to_dict(self):
         return asdict(self)
@@ -41,10 +44,14 @@ def explicit_history(query):
 def _classify_once(query, invoke=None):
     if invoke is None:
         from services.agent.knowledge_agent_service import KnowledgeAgentService
-        invoke = KnowledgeAgentService._build_model().invoke
+        invoke = KnowledgeAgentService._build_model(intent_only=True).invoke
     prompt = '''Classify the user's CodeIntelligence question, not its answer. Return only JSON with keys intent and symbol (string or null). Allowed intents (optional key after, integer or null):
 CURRENT_VALIDATION: present validation rule or accepted length for a field.
 VALIDATION_HISTORY: when a field started accepting an exact number of letters; set after to that integer.
+JIRA_GIT_HISTORY: Git commits associated with an explicit issue ID, regardless of whether the issue is indexed. Put the issue ID in symbol.
+SOURCE_REFERENCES: methods referencing a named identifier.
+SOURCE_CALLS: methods calling a named method.
+SOURCE_IMPACT: source references potentially affected by changing a named identifier. For these three source intents, optional owner is the explicitly named class, or null.
 GIT_HISTORY: Git commits or commit history for a named code identifier, including commits without Jira IDs.
 SYMBOL_JIRA_HISTORY: historical Jira issues associated with a named code identifier, including requests for their commits or historical changes. A request for Jiras related to a symbol is never an inventory.
 JIRA_INVENTORY: unfiltered list/count of indexed Jira issues in the selected project, no code identifier or other filter.
@@ -62,10 +69,24 @@ Question: ''' + json.dumps(query)
     if not isinstance(raw, str):
         raise ValueError('Expected JSON text')
     raw = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw.strip(), flags=re.I)
+    if os.getenv("CODEINTELLIGENCE_INTENT_DEBUG") == "1":
+        logging.getLogger(__name__).warning("Intent diagnostic raw model output=%r", raw[:4000])
     data = json.loads(raw)
-    if not isinstance(data, dict) or not {'intent','symbol'} <= set(data) or set(data)-{'intent','symbol','after'} or data['intent'] not in INTENTS:
+    if not isinstance(data, dict) or not {'intent','symbol'} <= set(data) or set(data)-{'intent','symbol','after','owner'} or data['intent'] not in INTENTS:
         raise ValueError('Invalid intent schema')
     intent, symbol = data['intent'], data['symbol']
+    if os.getenv("CODEINTELLIGENCE_INTENT_DEBUG") == "1":
+        logging.getLogger(__name__).warning("Intent diagnostic parsed intent=%r symbol=%r", intent, symbol)
+    if intent == 'JIRA_GIT_HISTORY':
+        if not isinstance(symbol, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*-\d+', symbol) or not re.search(r'(?<![\w-])'+re.escape(symbol)+r'(?![\w-])', query, re.I):
+            raise ValueError('Unverified symbol')
+        return Intent(intent, symbol.upper())
+    if intent in ('SOURCE_REFERENCES','SOURCE_CALLS','SOURCE_IMPACT'):
+        owner = data.get('owner')
+        for value in (symbol, owner) if owner is not None else (symbol,):
+            if not isinstance(value, str) or len(value)>200 or not re.fullmatch(r'[A-Za-z_$][\w$]*', value) or not re.search(r'(?<![\w$])'+re.escape(value)+r'(?![\w$])', query):
+                raise ValueError('Unverified symbol')
+        return Intent(intent, symbol, owner=owner)
     if intent in ('CURRENT_VALIDATION','VALIDATION_HISTORY'):
         from services.agent.ask_mapping_documents_service import extract_attribute
         resolved = extract_attribute(query)
@@ -113,6 +134,27 @@ def safe_fallback(query):
         return Intent("OTHER")
     return None
 
+# Bound outstanding provider work as well as caller wait. A running provider
+# call cannot be forcibly cancelled; its slot remains occupied until it exits.
+_intent_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="intent")
+_intent_slots = BoundedSemaphore(2)
+
+def _bounded_classify(query):
+    if not _intent_slots.acquire(blocking=False):
+        raise TimeoutError("Intent provider busy")
+    try:
+        future = _intent_pool.submit(_classify_once, query, None)
+    except BaseException:
+        _intent_slots.release()
+        raise
+    future.add_done_callback(lambda _: _intent_slots.release())
+    try:
+        return future.result(timeout=12.0)
+    except FutureTimeout:
+        future.cancel()
+        raise TimeoutError("Intent provider deadline exceeded") from None
+
+
 def classify(query, invoke=None, *, project_scope=None):
     explicit = explicit_history(query)
     if explicit is not None:
@@ -124,11 +166,14 @@ def classify(query, invoke=None, *, project_scope=None):
             entry = _cache.get(key)
             if entry and time.monotonic() - entry[0] < _CACHE_TTL:
                 _cache.move_to_end(key)
+                if os.getenv("CODEINTELLIGENCE_INTENT_DEBUG") == "1":
+                    log.warning("Intent diagnostic cache hit=%r", entry[1].to_dict())
                 return entry[1]
             _cache.pop(key, None)
-    for attempt in range(2):
+    attempts = 1 if invoke is None else 2
+    for attempt in range(attempts):
         try:
-            result = _classify_once(query, invoke)
+            result = _bounded_classify(query) if invoke is None else _classify_once(query, invoke)
             # Explicit ticket analysis cannot be an unfiltered inventory.
             if safe_fallback(query) and result.intent != "OTHER":
                 raise ValueError("Explicit ticket analysis intent mismatch")
@@ -156,7 +201,7 @@ def classify(query, invoke=None, *, project_scope=None):
             else:
                 reason = type(exc).__name__
             log.warning("Intent classification attempt=%d failure=%s", attempt + 1, reason)
-            if attempt == 0:
+            if attempt + 1 < attempts:
                 time.sleep(0.25)
             else:
                 fallback = safe_fallback(query)

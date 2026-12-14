@@ -11,7 +11,7 @@ from typing import Any
 from threading import RLock
 from sqlalchemy import create_engine
 from services.retrieval.vector_store import PgVectorStore, VectorDocument, StaleIndexError
-from langchain_huggingface import HuggingFaceEmbeddings
+from services.retrieval.shared_embeddings import shared_embeddings
 from rank_bm25 import BM25Okapi
 from sqlalchemy.orm import Session
 
@@ -56,9 +56,7 @@ class ScenarioRagRegistryService:
     def __init__(self):
         self.baseline_repository = ScenarioBaselineRepository()
         self.llm_service = RequirementLlmService()
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
+        self.embeddings = shared_embeddings()
         self.index_root = Path("scenario_rag_indexes")
         self._documents_by_project: dict[str, list[ScenarioRegistryDocument]] = {}
         self._pg_engine = None

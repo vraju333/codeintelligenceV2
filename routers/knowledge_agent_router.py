@@ -1093,7 +1093,9 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
     log.warning("ASK started project=%s", payload.project_path)
     try:
         from services.agent.jira_evidence_links import attach_links
-        return attach_links(_ask_with_presentation(payload, db), db, payload.project_path)
+        from services.agent.git_commit_links import attach_commit_links
+        result = attach_links(_ask_with_presentation(payload, db), db, payload.project_path)
+        return attach_commit_links(result, payload.project_path)
     finally:
         log.warning("ASK finished elapsed=%.3fs", perf_counter()-started)
 
@@ -1113,10 +1115,38 @@ def _ask_with_presentation(payload, db):
     # Workspace ownership remains authoritative and is never delegated to the model.
     from services.agent.ask_intent_router import classify
     from services.agent.symbol_jira_history import answer as symbol_history, git_only_answer
+    from services.agent.direct_repository_queries import answer as direct_repository_answer
+    direct = timed("direct_repository_evidence", lambda: direct_repository_answer(payload.query, payload.project_path))
+    if __import__("os").getenv("CODEINTELLIGENCE_INTENT_DEBUG") == "1":
+        __import__("logging").getLogger(__name__).warning("Intent diagnostic direct route matched=%s", direct is not None)
+    if direct is not None:
+        return direct
+    intent = None
+    try:
+        intent = timed("llm_intent", lambda: classify(payload.query, project_scope=payload.project_path))
+    except Exception as exc:
+        log.warning("ASK intent classification unavailable: %s", type(exc).__name__)
+        # Continue established deterministic routes; do not invoke another model on failure.
+    if intent is not None and intent.intent in ("JIRA_GIT_HISTORY", "SOURCE_REFERENCES", "SOURCE_CALLS", "SOURCE_IMPACT"):
+        direct = timed("llm_direct_repository_evidence", lambda: direct_repository_answer(payload.query, payload.project_path, intent=intent))
+        if direct is not None:
+            direct["query_dsl"] = intent.to_dict()
+            return direct
     blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if blocked is not None:
         return blocked
     from services.agent.java_validation_history import answer as focused_java_history
+    # A validated file entity must use the same indexed history engine as
+    # explicit file-history requests, without reparsing natural language.
+    if intent is not None and intent.intent == "GIT_HISTORY" and isinstance(intent.symbol, str) and intent.symbol.lower().endswith(".java"):
+        result = timed("structured_file_history", lambda: focused_java_history(
+            payload.query, payload.project_path, request=("file", intent.symbol, intent.page)))
+        if not isinstance(result, dict):
+            return {"status": "INTENT_UNAVAILABLE", "source": "LLM_INTENT_ROUTER",
+                    "query": payload.query, "query_dsl": intent.to_dict(),
+                    "answer": "The selected file history service did not return a result."}
+        result["query_dsl"] = intent.to_dict()
+        return result
     focused = timed("focused_java_history", lambda: focused_java_history(payload.query, payload.project_path))
     if focused is not None:
         return focused
@@ -1131,27 +1161,21 @@ def _ask_with_presentation(payload, db):
     from services.agent.requirement_history_search import matches_request, search
     if matches_request(payload.query):
         return timed("requirement_history_search", lambda: search(db, payload.query, payload.project_path))
-    try:
-        intent = timed("llm_intent", lambda: classify(payload.query, project_scope=payload.project_path))
-    except Exception as exc:
-        log.warning("ASK intent classification unavailable: %s", type(exc).__name__)
-        return {"status":"INTENT_UNAVAILABLE", "source":"LLM_INTENT_ROUTER", "query":payload.query,
-                "answer":"Question classification failed. Check the configured LLM and retry. No evidence search was executed."}
     result = None
-    if intent.intent in ("CURRENT_VALIDATION", "VALIDATION_HISTORY"):
+    if intent is not None and intent.intent in ("CURRENT_VALIDATION", "VALIDATION_HISTORY"):
         request = ("current", intent.symbol) if intent.intent == "CURRENT_VALIDATION" else ("transition", intent.symbol, None, (intent.after, intent.after))
         result = timed("structured_java_history", lambda: focused_java_history(payload.query, payload.project_path, request=request))
-    elif intent.intent == "GIT_HISTORY":
+    elif intent is not None and intent.intent == "GIT_HISTORY":
         result = timed("git_history", lambda: git_only_answer(payload.query, payload.project_path, intent.symbol))
-    elif intent.intent == "SYMBOL_JIRA_HISTORY":
+    elif intent is not None and intent.intent == "SYMBOL_JIRA_HISTORY":
         canonical = f"Find historical JIRAs related to the {intent.symbol} attribute. Page {intent.page}"
         result = timed("symbol_history", lambda: symbol_history(db, canonical, payload.project_path))
-    elif intent.intent == "JIRA_INVENTORY":
+    elif intent is not None and intent.intent == "JIRA_INVENTORY":
         result = timed("jira_inventory", lambda: _project_inventory_answer(db, "List all JIRAs", payload.project_path))
-    elif intent.intent == "CLARIFY":
+    elif intent is not None and intent.intent == "CLARIFY":
         return {"status":"CLARIFICATION_REQUIRED", "source":"LLM_INTENT_ROUTER", "query":payload.query,
                 "query_dsl":intent.to_dict(), "answer":"Please specify the code attribute, method or class whose history you want."}
-    if intent.intent != "OTHER":
+    if intent is not None and intent.intent != "OTHER":
         if not isinstance(result, dict):
             return {"status":"INTENT_UNAVAILABLE", "source":"LLM_INTENT_ROUTER", "query":payload.query,
                     "answer":"The selected evidence service did not return a result."}
@@ -1232,12 +1256,14 @@ def _ask_with_presentation(payload, db):
         result = timed("_scenario_baseline_history_answer", lambda: _scenario_baseline_history_answer(db, payload.query, payload.project_path))
     if result is None:
         result = timed("_project_inventory_answer", lambda: _project_inventory_answer(db, payload.query, payload.project_path))
+    if result is None and intent is None:
+        return {"status":"INTENT_UNAVAILABLE", "query":payload.query, "answer":"No supported deterministic route returned evidence; model classification unavailable."}
     if result is None:
         result = timed("_ask_knowledge_agent_impl", lambda: _ask_knowledge_agent_impl(payload, db))
     if not isinstance(result, dict):
         return result
     # Presentation only: never change the underlying evidence or imply verified links.
-    if result.get("source") == "ATTRIBUTE_EVIDENCE_LOOKUP":
+    if intent is None or result.get("source") == "ATTRIBUTE_EVIDENCE_LOOKUP":
         return result
     if result.get("source") in {"PHASE13_BOUNDED_SOURCE", "LARGE_REPOSITORY_QUERY_GUARD", "LARGE_REPOSITORY_ATTRIBUTE_SOURCE"}:
         result["presentation_plan"] = {"schema_version": "1.0", "planner": "DETERMINISTIC_PHASE13", "primary_sections": ["CODE", "TESTS"], "secondary_sections": [], "complete_impact": False, "evidence_preserved": True, "impact_verified": False}

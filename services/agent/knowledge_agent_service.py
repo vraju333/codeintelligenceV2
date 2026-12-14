@@ -1377,7 +1377,7 @@ class KnowledgeAgentService:
         return str(content or "").strip()
 
     @staticmethod
-    def _build_model():
+    def _build_model(*, intent_only=False):
         provider = (settings.LLM_PROVIDER or "ollama").strip().lower()
 
         if provider == "ollama":
@@ -1386,6 +1386,7 @@ class KnowledgeAgentService:
                 model=settings.OLLAMA_MODEL,
                 base_url=settings.OLLAMA_BASE_URL,
                 temperature=0,
+                **({"client_kwargs": {"timeout": 10.0}, "num_predict": 160} if intent_only else {}),
             )
 
         if provider == "openai":
@@ -1396,6 +1397,7 @@ class KnowledgeAgentService:
                 model=settings.OPENAI_MODEL,
                 api_key=settings.OPENAI_API_KEY,
                 temperature=0,
+                **({"timeout": 10.0, "max_retries": 0} if intent_only else {}),
             )
 
         if provider in {"azure", "azure_openai", "azure_foundry"}:
@@ -1431,6 +1433,8 @@ class KnowledgeAgentService:
                 "api_version": api_version,
                 "temperature": 0,
             }
+            if intent_only:
+                kwargs.update(timeout=10.0, max_retries=0)
             if api_key:
                 kwargs["api_key"] = api_key
             elif token:

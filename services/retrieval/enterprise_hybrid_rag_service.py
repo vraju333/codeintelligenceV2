@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from collections import defaultdict
 
-from langchain_huggingface import HuggingFaceEmbeddings
+from services.retrieval.shared_embeddings import shared_embeddings
 from rank_bm25 import BM25Okapi
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
@@ -40,9 +40,7 @@ class EnterpriseHybridRagService:
     EMBEDDING_DIM = 384  # all-MiniLM-L6-v2
 
     def __init__(self) -> None:
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
+        self.embeddings = shared_embeddings()
 
     def _pg_url(self) -> str:
         url = str(getattr(settings, "POSTGRES_DATABASE_URL", "") or "").strip()

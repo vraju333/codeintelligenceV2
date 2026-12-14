@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
+from services.retrieval.shared_embeddings import shared_embeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy.orm import Session
 
@@ -25,9 +25,7 @@ class KnowledgeIngestionService:
     ALLOWED_TYPES = {"ARCHITECTURE", "API", "RELEASE", "TEST", "TEST_REPORT", "REQUIREMENT", "JIRA", "CODE_CHANGE", "MAPPING"}
 
     def __init__(self):
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
+        self.embeddings = shared_embeddings()
         self.splitter = RecursiveCharacterTextSplitter(
             chunk_size=900, chunk_overlap=120
         )

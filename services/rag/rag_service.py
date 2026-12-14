@@ -8,7 +8,7 @@ from threading import RLock, Thread
 from functools import lru_cache
 
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
+from services.retrieval.shared_embeddings import shared_embeddings
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
@@ -33,7 +33,7 @@ class SourceIndexNotReady(RuntimeError):
 
 class RagService:
     def __init__(self):
-        self.embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+        self.embeddings = shared_embeddings()
         self.splitter = RecursiveCharacterTextSplitter.from_language(
             language=Language.JAVA, chunk_size=1200, chunk_overlap=150)
 

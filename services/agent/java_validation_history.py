@@ -60,6 +60,10 @@ def indexed_rows(project,target,mode):
         if mode=='file':
             target=target.replace('\\','/').removeprefix('./')
             paths=[r[0] for r in db.exec_driver_sql('SELECT DISTINCT f.path'+base,(key,))]
+            if '/' not in target:
+                tracked=[p for p in git(project,'ls-files','-z','--','*.java').split('\0') if PurePosixPath(p).name == target]
+                if len(tracked)==1: target=tracked[0]
+                elif len(tracked)>1: return sorted(tracked),[]
             paths=[p for p in paths if (p if '/' in target else PurePosixPath(p).name).casefold()==target.casefold()]
         else:
             # Candidate paths from historical attribute/accessor postings, plus current bindings.
@@ -116,6 +120,19 @@ def answer(query,project,request=None):
             else:
                 g=grouped[c['sha']]; g['changed_files'].extend(c['changed_files']); g.setdefault('semantic_changes',[]).extend(c.get('semantic_changes',[]))
         selected=list(grouped.values())[(page-1)*50:page*50]
+        if mode == 'file' and selected:
+            # One bounded Git call for metadata on the displayed page only.
+            try:
+                raw = git(project, 'show', '-s', '--no-patch', '--format=%H%x00%an%x00%aI%x00%cn%x00%cI', *[c['sha'] for c in selected])
+                metadata = {}
+                for line in raw.splitlines():
+                    fields = line.split('\0')
+                    if len(fields) == 5:
+                        metadata[fields[0]] = dict(author=fields[1], authored_at=fields[2], committer=fields[3], committed_at=fields[4])
+                for c in selected:
+                    c.update(metadata.get(c['sha'], {}))
+            except (OSError, subprocess.SubprocessError):
+                result['evidence_warnings'].append('Commit author metadata unavailable.')
         result.update(status='PARTIAL_MATCH' if result['evidence_warnings'] else 'FOUND' if total else 'NOT_FOUND',git_commit_evidence={'GIT':{'commits':selected}},git_commits=selected,pagination=dict(page=page,page_size=50,total_commits=total,has_next=page*50<total),scope='INDEXED_REACHABLE_NON_MERGE_CHANGED_FILES')
         result['answer']='\n'.join(f"{c['sha']} — {c['subject']}\n"+'\n'.join(c['changed_files'])+''.join(f"\n{s['constant']}: {s['before']} -> {s['after']}" for s in c.get('semantic_changes',[])) for c in selected) or 'No matching evidence in supported scope.'
         return result

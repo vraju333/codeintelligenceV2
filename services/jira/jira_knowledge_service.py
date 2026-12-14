@@ -6,7 +6,7 @@ import threading
 from sqlalchemy import create_engine
 from services.retrieval.vector_store import (PgVectorStore, VectorDocument, StaleIndexError)
 
-from langchain_huggingface import HuggingFaceEmbeddings
+from services.retrieval.shared_embeddings import shared_embeddings
 from sqlalchemy.orm import Session
 
 from db_models import JiraKnowledge
@@ -18,9 +18,7 @@ class JiraKnowledgeService:
     """Local JIRA knowledge base: DB is source of truth, pgvector is rebuilt from DB."""
 
     def __init__(self):
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
+        self.embeddings = shared_embeddings()
         self._lock = threading.RLock()
         self._snapshots = {}
         self._pg_engine = None
