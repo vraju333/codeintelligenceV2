@@ -1092,7 +1092,8 @@ def ask_knowledge_agent(payload: KnowledgeAgentRequest, db: Session = Depends(ge
     started = perf_counter()
     log.warning("ASK started project=%s", payload.project_path)
     try:
-        return _ask_with_presentation(payload, db)
+        from services.agent.jira_evidence_links import attach_links
+        return attach_links(_ask_with_presentation(payload, db), db, payload.project_path)
     finally:
         log.warning("ASK finished elapsed=%.3fs", perf_counter()-started)
 

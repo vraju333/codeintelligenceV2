@@ -47,11 +47,58 @@ def _llm_choice(question: str, attrs: set[str], methods: set[str]):
         return '', ''
 
 
+def ticket_graph(ticket, trace):
+    """Historical associations only; never assert current calls or dataflow."""
+    nodes, edges = {}, []
+    def node(id, label, kind):
+        nodes.setdefault(id, {'id': id, 'label': label, 'kind': kind})
+        return id
+    def edge(a, b, status):
+        item = {'from': a, 'to': b, 'status': status}
+        if item not in edges:
+            edges.append(item)
+    anchor = node('jira:' + ticket, ticket, 'jira')
+    for commit in trace.get('commits', []):
+        sha = commit.get('sha')
+        if not sha:
+            continue
+        cid = node('commit:' + sha, sha[:12] + ' — ' + commit.get('subject', ''), 'commit')
+        edge(anchor, cid, 'EXPLICIT_COMMIT_TICKET_LINK')
+        for item in commit.get('java_files', []):
+            file = item.get('file')
+            if not file:
+                continue
+            fid = node('historical-file:' + sha + ':' + file, file, 'file')
+            edge(cid, fid, 'HISTORICAL_CHANGED_FILE')
+            for method in item.get('changed_methods', []):
+                name = method.get('method')
+                if name:
+                    mid = node(fid + ':' + name, Path(file).stem + '.' + name, 'method')
+                    edge(fid, mid, 'HISTORICAL_METHOD_CHANGE_CANDIDATE')
+    return {'nodes': list(nodes.values()), 'edges': edges}
+
+
 def retrieve(question: str, project_path: str | None, db):
     root = Path(project_path or getattr(settings, 'JAVA_PROJECT_PATH', '') or '').resolve()
     if not root.is_dir() or not (root / 'src').is_dir():
         return {'status': 'PROJECT_UNAVAILABLE', 'graph_subject': '', 'predictive_impact_graph': {'nodes': [], 'edges': []},
                 'graph_warnings': ['Selected project source directory unavailable; no cross-project fallback.']}
+    from services.agent.ask_workspace_gate import JIRA_KEY, foreign_jira_guard
+    tickets = list(dict.fromkeys(x.upper() for x in JIRA_KEY.findall(question)))
+    if len(tickets) == 1 and project_path:
+        ticket = tickets[0]
+        blocked = foreign_jira_guard(db, question, project_path)
+        if blocked is not None:
+            return {'status': 'NOT_RESOLVED', 'predictive_impact_graph': {'nodes': [], 'edges': []}, 'graph_warnings': [blocked['answer']]}
+        from services.agent.jira_commit_trace_service import JiraCommitTraceService
+        try:
+            trace = JiraCommitTraceService(str(root)).analyse(ticket)
+        except (ValueError, OSError):
+            trace = {'commits': []}
+        graph = ticket_graph(ticket, trace)
+        return {'status': 'FOUND' if graph['edges'] else 'PARTIAL_MATCH', 'graph_subject': ticket,
+                'graph_subject_type': 'jira', 'graph_project_path': str(root), 'predictive_impact_graph': graph,
+                'graph_warnings': ['Historical Git associations only; current source, call paths and execution are not verified.']}
     attrs, methods = _symbols(root)
     # Fast exact matching against project symbols; no fixed English question templates.
     words = set(re.findall(r'[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?', question))
