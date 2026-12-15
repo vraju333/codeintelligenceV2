@@ -27,10 +27,12 @@ class RequirementSearchTests(unittest.TestCase):
         connector=Mock(); connector._jira_request.return_value={'issues':[{'key':'ABC-1','fields':{'summary':phrase}},{'key':'XYZ-1','fields':{'summary':phrase}}]}
         modules={'db_models':SimpleNamespace(JiraKnowledge=issue_model,KnowledgeSyncSource=source_model),'config':SimpleNamespace(settings=SimpleNamespace(JIRA_LIVE_ENABLED=True,JIRA_BASE_URL='')),'services.agent.ask_workspace_gate':SimpleNamespace(canonical=lambda x:x),'services.knowledge.enterprise_knowledge_sync_service':SimpleNamespace(EnterpriseKnowledgeSyncService=lambda:connector)}
         with patch.dict(sys.modules,modules):
-            result=search(db,phrase,'repo',phrase)
+            result=search(db,'JIRA related to '+phrase,'repo','JIRA related to '+phrase)
         self.assertEqual(result['candidate_jiras'],['ABC-1'])
         self.assertEqual(result['jira_matches'][0]['evidence_source'],'LIVE_JIRA')
         self.assertEqual(connector._jira_request.call_count,1)
         self.assertIn('project = ABC',connector._jira_request.call_args.args[1]['jql'])
+        self.assertIn(phrase,connector._jira_request.call_args.args[1]['jql'])
+        self.assertNotIn('jira related to',connector._jira_request.call_args.args[1]['jql'])
 
 if __name__=='__main__': unittest.main()
