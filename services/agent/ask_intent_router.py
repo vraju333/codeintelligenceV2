@@ -68,6 +68,7 @@ Preserve exact code identifiers. For validation intents only, convert a field me
 How many characters does the postal code accept now? -> {"intent":"CURRENT_VALIDATION","symbol":"postalCode","after":null}
 Give me all git commits for countryCode -> {"intent":"GIT_HISTORY","symbol":"countryCode"}
 Find historical JIRAs related to logStartOffset in Kafka -> {"intent":"SYMBOL_JIRA_HISTORY","symbol":"logStartOffset"}
+JIRA related to automatic renewal of expired customer subscriptions -> {"intent":"JIRA_REQUIREMENT_SEARCH","symbol":"automatic renewal of expired customer subscriptions"}
 Show all JIRAs in Kafka -> {"intent":"JIRA_INVENTORY","symbol":null}
 Explain root cause of CAS-2 -> {"intent":"OTHER","symbol":null}
 Which JIRAs have modified Example.java? -> {"intent":"SYMBOL_JIRA_HISTORY","symbol":"Example.java"}

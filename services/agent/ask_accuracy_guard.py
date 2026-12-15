@@ -79,6 +79,18 @@ def _callers(query, project):
 def _jira_attribute(db, query, project):
     from db_models import JiraKnowledge
     from services.agent.ask_mapping_documents_service import extract_attribute
+    # This is already a Jira lookup route. Preserve the full lookup target
+    # instead of reducing a requirement description to its first word.
+    from services.agent.jira_requirement_search import search, normalize
+    lower = query.casefold()
+    separators = ('linked to', 'associated with', 'related to')
+    positions = [(lower.find(sep), sep) for sep in separators if sep in lower]
+    if positions:
+        pos, sep = min(positions)
+        phrase = query[pos + len(sep):].strip().rstrip('?.!')
+        # Keep established short attribute lookups unchanged.
+        if len(normalize(phrase).split()) > 4 and len(phrase) <= 500:
+            return search(db, query, project, phrase)
     attribute = extract_attribute(query)
     if not attribute:
         m = re.search(r'\b(?:to|for|with)\s+([a-z]\w+)\b', query, re.I)
