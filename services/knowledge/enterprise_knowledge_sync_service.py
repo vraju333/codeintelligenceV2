@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
+import threading
+import time
 import base64
 import hashlib
 import json
 import re
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -22,6 +25,9 @@ from services.knowledge.file_text_extractor import FileTextExtractor
 from services.knowledge.knowledge_ingestion_service import KnowledgeIngestionService
 from services.lineage.mapping_intelligence_service import MappingIntelligenceService
 
+
+logger = logging.getLogger(__name__)
+_sync_lock = threading.RLock()
 
 class EnterpriseKnowledgeSyncService:
     SOURCE_TYPES = {"JIRA", "DOCUMENT_FOLDER", "MAPPING_FOLDER", "TEST_SUITE_FOLDER"}
@@ -129,6 +135,9 @@ class EnterpriseKnowledgeSyncService:
                 "sources": [self._source_dict(x) for x in rows]}
 
     def sync_all(self, db: Session, trigger: str = "MANUAL", project_path: str | None = None) -> dict[str, Any]:
+        return self._sync_all_locked(db, trigger, project_path)
+
+    def _sync_all_locked(self, db: Session, trigger: str = "MANUAL", project_path: str | None = None) -> dict[str, Any]:
         sources = db.query(KnowledgeSyncSource).order_by(KnowledgeSyncSource.id).all()
         results = []
         changed = False
@@ -140,10 +149,21 @@ class EnterpriseKnowledgeSyncService:
             result = self.sync_source(db, source.id, trigger=trigger, rebuild_indexes=False)
             results.append(result)
             changed = changed or (result.get("created", 0) + result.get("updated", 0) + result.get("deactivated", 0) > 0)
-        indexes = self._refresh_indexes(db) if changed else {"status": "UNCHANGED"}
+        with _sync_lock:
+            indexes = self._refresh_indexes(db) if changed else {"status": "UNCHANGED"}
         return {"status": "SYNCED", "trigger": trigger, "sources": results, "indexes": indexes}
 
-    def sync_source(self, db: Session, source_id: int, trigger: str = "MANUAL", rebuild_indexes: bool = True) -> dict[str, Any]:
+    def sync_source(self, db: Session, source_id: int, trigger: str = "MANUAL", rebuild_indexes: bool = True, progress=None, reconcile_traceability: bool = True) -> dict[str, Any]:
+        if progress: progress("Waiting for synchronization lock")
+        with _sync_lock:
+            return self._sync_source_locked(db, source_id, trigger, rebuild_indexes, progress, reconcile_traceability)
+
+    def _sync_source_locked(self, db: Session, source_id: int, trigger: str = "MANUAL", rebuild_indexes: bool = True, progress=None, reconcile_traceability: bool = True) -> dict[str, Any]:
+        started = time.monotonic()
+        def stage(message):
+            logger.warning("Knowledge sync source=%s stage=%s elapsed=%.2fs", source_id, message, time.monotonic()-started)
+            if progress: progress(message)
+        stage("Loading source")
         source = db.query(KnowledgeSyncSource).filter(KnowledgeSyncSource.id == source_id).first()
         if source is None:
             raise ValueError(f"Knowledge sync source {source_id} was not found")
@@ -158,6 +178,7 @@ class EnterpriseKnowledgeSyncService:
         run = KnowledgeSyncRun(source_id=source.id, trigger=trigger, status="RUNNING")
         db.add(run); db.commit(); db.refresh(run)
         try:
+            stage("Fetching and importing knowledge")
             if source.source_type == "JIRA": result = self._sync_jira(db, source)
             elif source.source_type == "DOCUMENT_FOLDER": result = self._sync_document_folder(db, source)
             elif source.source_type == "MAPPING_FOLDER": result = self._sync_mapping_folder(db, source)
@@ -170,21 +191,28 @@ class EnterpriseKnowledgeSyncService:
             source.last_error = "; ".join(f"{item.get('file')}: {item.get('error')}" for item in result.get("errors", [])) or None
             db.commit()
             if rebuild_indexes and result.get("created", 0) + result.get("updated", 0) + result.get("deactivated", 0) > 0:
+                stage("Refreshing knowledge indexes")
                 result["indexes"] = self._refresh_indexes(db)
             if source.source_type == "JIRA" and rebuild_indexes:
                 try:
+                    stage("Updating graph ownership")
                     from services.cross_project.engineering_knowledge_graph_service import EngineeringKnowledgeGraphService
                     result["graph_ownership"] = EngineeringKnowledgeGraphService().ensure_jira_project_links(db, source.project_path)
                 except Exception as graph_error:
                     result["graph_ownership"] = {"status": "FAILED", "error": str(graph_error)}
-            if source.source_type == "JIRA" and rebuild_indexes:
+            if source.source_type == "JIRA" and rebuild_indexes and reconcile_traceability:
                 try:
+                    stage("Reconciling implementation traceability")
                     from services.knowledge.requirement_traceability_service import RequirementTraceabilityService
                     result["implementation_traceability"] = RequirementTraceabilityService().reconcile(db, source.project_path)
                 except Exception as trace_error:
                     result["implementation_traceability"] = {"status": "FAILED", "error": str(trace_error)}
+            if source.source_type == "JIRA" and rebuild_indexes and not reconcile_traceability:
+                result["implementation_traceability"] = {"status": "DEFERRED", "reason": "Full repository reconciliation is separate from knowledge import"}
+            stage("Completed")
             return {"source_id": source.id, "source": source.name, "source_type": source.source_type, **result}
         except Exception as exc:
+            logger.exception("Knowledge source %s synchronization failed", source_id)
             db.rollback()
             run = db.query(KnowledgeSyncRun).filter(KnowledgeSyncRun.id == run.id).first()
             source = db.query(KnowledgeSyncSource).filter(KnowledgeSyncSource.id == source_id).first()
@@ -236,14 +264,19 @@ class EnterpriseKnowledgeSyncService:
         except URLError as exc:
             raise RuntimeError(f"Unable to connect to Jira: {exc.reason}") from exc
 
+    @staticmethod
+    def _jira_timestamp(value: str) -> datetime:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
     def _sync_jira(self, db: Session, source: KnowledgeSyncSource) -> dict[str, Any]:
         if not settings.JIRA_LIVE_ENABLED: raise ValueError("JIRA_LIVE_ENABLED=true is required")
         config = json.loads(source.config_json or "{}")
         project_key = str(config.get("project_key") or "").strip().upper()
         if project_key and not re.fullmatch(r"[A-Z][A-Z0-9_]{1,20}", project_key):
             raise ValueError("Invalid Jira project key")
-        base_jql = (f"project = {project_key} ORDER BY updated ASC" if project_key
-                    else str(config.get("jql") or settings.JIRA_SYNC_JQL or "ORDER BY updated ASC").strip())
+        base_jql = (f"project = {project_key} ORDER BY updated DESC" if project_key
+                    else str(config.get("jql") or settings.JIRA_SYNC_JQL or "ORDER BY updated DESC").strip())
         # JiraKnowledge uses jira_id as a global key. Two active connectors
         # importing the same Jira project into different code scopes would
         # overwrite each other's project_path on every scheduled sync.
@@ -273,30 +306,21 @@ class EnterpriseKnowledgeSyncService:
                         "assigned to different code projects. Disable or correct the wrong source; "
                         "sync stopped to protect project isolation."
                     )
-        # Cursor is an updated timestamp. Keep the user JQL and add an incremental updated constraint.
-        # Manual Refresh is a full project reconciliation. An incremental cursor can
-        # hide newly created Jira issues (e.g. CAS-2) whose timestamps fall
-        # outside the previous window. Checkpoints still avoid unnecessary writes.
-        cursor = source.last_cursor if getattr(self, "_incremental_jira_sync", False) else None
-        jql = base_jql
+        # One bounded bootstrap per source, then an uncapped incremental window.
+        # Reuse existing checkpoints, including those from the previous import policy.
+        bootstrap = config.get("jira_recent_bootstrap_complete") is not True or not source.last_cursor
+        cursor = None if bootstrap else source.last_cursor
+        predicate = re.split(r"\border\s+by\b", base_jql, maxsplit=1, flags=re.I)[0].strip()
         if cursor:
-            constraint = f'updated >= "{cursor}"'
-            if re.search(r"\border\s+by\b", jql, flags=re.I):
-                parts = re.split(r"\border\s+by\b", jql, maxsplit=1, flags=re.I)
-                jql = f"({parts[0].strip()}) AND {constraint} ORDER BY {parts[1].strip()}"
-            else: jql = f"({jql}) AND {constraint}"
+            # Jira date fields accept epoch milliseconds; overlap one minute to
+            # cover timestamp precision and boundary ties, independent of Jira timezone.
+            boundary = int((self._jira_timestamp(cursor) - timedelta(minutes=1)).timestamp() * 1000)
+            constraint = f"updated >= {boundary}"
+            predicate = f"({predicate}) AND {constraint}" if predicate else constraint
+        jql = (predicate + " " if predicate else "") + "ORDER BY updated DESC, key DESC"
         from urllib.parse import urlsplit
         base_url = str(source.location or settings.JIRA_BASE_URL).strip().rstrip("/")
         apache = urlsplit(base_url).hostname == "issues.apache.org"
-        # Kafka validation imports recent resolved bugs, not the oldest issues.
-        # Keep other Jira projects and Cloud connectors unchanged.
-        if apache and project_key == "KAFKA":
-            base_jql = ("project = KAFKA AND status in (Resolved, Closed) "
-                        "AND issuetype = Bug ORDER BY resolved DESC")
-            jql = base_jql
-            if cursor:
-                jql = ("project = KAFKA AND status in (Resolved, Closed) "
-                       f'AND issuetype = Bug AND updated >= "{cursor}" ORDER BY resolved DESC')
         api_version = str(config.get("api_version") or (2 if apache else 3))
         if api_version not in {"2", "3"}:
             raise ValueError("Jira api_version must be 2 or 3")
@@ -305,20 +329,24 @@ class EnterpriseKnowledgeSyncService:
             raise ValueError("Jira anonymous must be a boolean")
         if not anonymous and base_url != settings.JIRA_BASE_URL.rstrip("/"):
             raise ValueError("Refusing to send global Jira credentials to a different source URL")
-        limit = int(config.get("max_issues", 100 if apache else 0))
-        if limit < 0:
-            raise ValueError("Jira max_issues must be nonnegative")
-        # Bounded imports reconcile from the beginning so increasing the cap
-        # includes earlier records and does not lose unprocessed issues.
-        if limit:
-            jql = base_jql
+        initial_limit = int(config.get("initial_max_issues", 200))
+        if initial_limit < 1:
+            raise ValueError("Jira initial_max_issues must be positive")
+        limit = initial_limit if bootstrap else 0
         issues: list[dict[str, Any]] = []
         next_token = None
         seen_tokens = set()
         start_at = 0
+        seen_keys = set()
+        page_count = 0
+        fetch_started = time.monotonic()
         while True:
+            page_count += 1
+            if page_count > 100 or time.monotonic() - fetch_started > 120:
+                raise RuntimeError("Jira pagination safety budget exceeded; checkpoint retained")
+            logger.warning("Jira source=%s fetching page=%s mode=%s", source.id, page_count, "INITIAL_RECENT" if bootstrap else "INCREMENTAL")
             payload: dict[str, Any] = {"jql": jql, "maxResults": min(100, limit - len(issues)) if limit else 100,
-                "fields": ["summary","description","status","issuetype","components","labels","priority","fixVersions","updated"]}
+                "fields": ["summary","description","status","issuetype","components","labels","priority","fixVersions","created","updated"]}
             if api_version == "2":
                 payload["startAt"] = start_at
             elif next_token:
@@ -330,7 +358,12 @@ class EnterpriseKnowledgeSyncService:
             batch = page["issues"]
             if any(not isinstance(issue, dict) or not issue.get("key") for issue in batch):
                 raise RuntimeError("Invalid Jira search response: issue key missing")
+            keys = [str(issue["key"]).upper() for issue in batch]
+            if len(set(keys)) != len(keys) or seen_keys.intersection(keys):
+                raise RuntimeError("Jira pagination returned duplicate issues; checkpoint retained")
+            seen_keys.update(keys)
             issues.extend(batch[:limit-len(issues)] if limit else batch)
+            logger.warning("Jira source=%s page=%s received=%s accumulated=%s elapsed=%.2fs", source.id, page_count, len(batch), len(issues), time.monotonic()-fetch_started)
             if limit and len(issues) >= limit:
                 break
             if api_version == "2":
@@ -349,19 +382,24 @@ class EnterpriseKnowledgeSyncService:
                 if next_token in seen_tokens:
                     raise RuntimeError("Jira returned a repeated pagination token")
                 seen_tokens.add(next_token)
-        created=updated=skipped=0; newest=source.last_cursor
+        logger.warning("Jira source=%s importing %s issues", source.id, len(issues))
+        created=updated=skipped=0; newest=None if bootstrap else source.last_cursor
         for issue in issues:
             key=str(issue.get("key") or "").upper(); fields=issue.get("fields") or {}; changed=str(fields.get("updated") or "")
             if not key: continue
+            remote_updated = self._jira_timestamp(changed)
+            changed = remote_updated.isoformat()
+            if not newest or remote_updated > self._jira_timestamp(newest): newest = changed
             cp=self._checkpoint(db,source.id,key)
             existing_jira = db.query(JiraKnowledge).filter(JiraKnowledge.jira_id == key).first()
             # A shared JiraKnowledge row is keyed by issue ID, not (project, issue).
             # Skip only when the checkpoint and the stored row both match this scope.
             # A second active source for the same Jira project under another code
             # project is unsafe and must be resolved before synchronization.
-            if (cp and cp.version_token == changed and existing_jira and
+            if (cp and cp.version_token and self._jira_timestamp(cp.version_token) == remote_updated and existing_jira and
                 str(existing_jira.project_path or "").replace("\\", "/").rstrip("/").casefold() ==
                 str(source.project_path or "").replace("\\", "/").rstrip("/").casefold()):
+                existing_jira.updated_at = remote_updated.replace(tzinfo=None)
                 skipped += 1
                 continue
             title=str(fields.get("summary") or "")
@@ -375,11 +413,25 @@ class EnterpriseKnowledgeSyncService:
                 row=JiraKnowledge(jira_id=key,title=title,requirement=requirement,project_path=source.project_path); db.add(row); created += 1
             else:
                 row.title=title; row.requirement=requirement; row.project_path=source.project_path; updated += 1
+            row.updated_at = remote_updated.replace(tzinfo=None)
+            if fields.get("created"):
+                row.created_at = self._jira_timestamp(fields["created"]).replace(tzinfo=None)
             self._save_checkpoint(db,source.id,key,changed,hashlib.sha256(requirement.encode()).hexdigest(),key)
-            if changed and (not newest or changed > newest): newest=changed
+        if bootstrap:
+            # Restore remote ordering for previously imported issues outside the new window.
+            for cp, row in db.query(KnowledgeSyncItem, JiraKnowledge).join(
+                JiraKnowledge, JiraKnowledge.jira_id == KnowledgeSyncItem.external_id
+            ).filter(KnowledgeSyncItem.source_id == source.id,
+                     JiraKnowledge.project_path == source.project_path).all():
+                if cp.version_token:
+                    row.updated_at = self._jira_timestamp(cp.version_token).replace(tzinfo=None)
+            config["jira_recent_bootstrap_complete"] = True
+            source.config_json = json.dumps(config, ensure_ascii=False)
         source.last_cursor=newest; db.commit()
-        if created+updated: self.jira_knowledge.rebuild_index(db)
-        return {"status":"SUCCESS","discovered":len(issues),"created":created,"updated":updated,"skipped":skipped,"failed":0,"cursor":newest}
+        # Jira vector search checks the persisted corpus revision on every search.
+        # Avoid a second full embedding pass during synchronization.
+        logger.warning("Jira source=%s imported created=%s updated=%s skipped=%s; Jira vector refresh on demand", source.id, created, updated, skipped)
+        return {"status":"SUCCESS","discovered":len(issues),"created":created,"updated":updated,"skipped":skipped,"failed":0,"cursor":newest,"sync_mode":"INITIAL_RECENT" if bootstrap else "INCREMENTAL"}
 
     def _sync_document_folder(self, db: Session, source: KnowledgeSyncSource) -> dict[str, Any]:
         folder=Path(str(source.location or "")).expanduser()

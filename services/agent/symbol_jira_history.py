@@ -64,7 +64,7 @@ def git_only_symbol(query):
     return m.group(1) if m else None
 
 
-def git_only_answer(query, project, symbol):
+def git_only_answer(query, project, symbol, *, owner=None):
     from services.agent.jira_commit_trace_service import JiraCommitTraceService
     from services.agent.history_index import location, refs
     from services.agent.compact_history_index import current, git_matching_rows, PROVIDER
@@ -72,6 +72,9 @@ def git_only_answer(query, project, symbol):
     from sqlalchemy.exc import SQLAlchemyError
     result = dict(source='GIT_SYMBOL_HISTORY', query=query, project_path=project,
                   symbol=symbol, jiras=[], git_commit_evidence={}, verified_change_jiras=[], evidence_warnings=[], history_index_provider=PROVIDER)
+    if owner:
+        result['owner'] = owner
+        result['scope'] = 'JAVA_FILE_STEM'
     def finish(status, message):
         result.update(status=status, answer=message)
         return result
@@ -80,6 +83,8 @@ def git_only_answer(query, project, symbol):
     body_only = bool(re.search(r'\b(?:method[- ]body|body of|inside)\b', query, re.I))
     trace = JiraCommitTraceService(project)
     lines = [f'Git changed-line matches for {symbol}, including commits without JIRA IDs.']
+    if owner:
+        lines.append(f'Scope: changed lines in files named {owner}.java; not compiler-resolved member ownership.')
     key = location(project)
     by_sha = {}
     try:
@@ -93,6 +98,8 @@ def git_only_answer(query, project, symbol):
             raw = {}
             for token in sorted(tokens):
                 for sha, subject, stamp, path, hunk, line in git_matching_rows(index, token, key):
+                    if owner and Path(path).name != owner + '.java':
+                        continue
                     entry = raw.setdefault(sha, [subject, stamp, []])
                     entry[2].append((path,hunk,line))
             candidates = []

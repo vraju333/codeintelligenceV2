@@ -633,6 +633,9 @@ def _jira_requirement_impact(db: Session, query: str, jira: str, selected_projec
     result["intent"] = "JIRA_IMPACT_ANALYSIS"
     result["impact_type"] = "PROPOSED_REQUIREMENT_AND_SOURCE_CANDIDATES"
     issue = result.get("jira") or {}
+    if result.get("requirement_status") == "JIRA_NOT_INDEXED" and result.get("git_commits"):
+        result["impact_type"] = "HISTORICAL_GIT_ONLY"
+        return result
     if result.get("status") == "JIRA_NOT_INDEXED":
         result["answer"] = f"{jira} is not indexed for the selected project. Sync its JIRA project in Knowledge Hub."
         return result
@@ -1127,18 +1130,45 @@ def _ask_with_presentation(payload, db):
     except Exception as exc:
         log.warning("ASK intent classification unavailable: %s", type(exc).__name__)
         # Continue established deterministic routes; do not invoke another model on failure.
+    from services.agent.historical_jira_evidence import keys_in
+    from services.agent.ask_query_dsl import parse_query
+    from services.agent.ask_intent_router import Intent, safe_fallback
+    # Reuse the existing historical DSL as recovery, never classify a ticket
+    # prefix as a source attribute. Structured successful routes retain priority.
+    ticket_keys = keys_in(payload.query)
+    if ticket_keys and (intent is None or intent.intent in ("OTHER", "SOURCE_REFERENCES", "SOURCE_CALLS", "SOURCE_IMPACT", "GIT_HISTORY", "SYMBOL_JIRA_HISTORY", "JIRA_INVENTORY")):
+        legacy = parse_query(payload.query)
+        if legacy.intent == "JIRA_HISTORICAL_IMPACT" and not safe_fallback(payload.query):
+            intent = Intent("JIRA_HISTORICAL_IMPACT")
     if intent is not None and intent.intent in ("JIRA_GIT_HISTORY", "SOURCE_REFERENCES", "SOURCE_CALLS", "SOURCE_IMPACT"):
         direct = timed("llm_direct_repository_evidence", lambda: direct_repository_answer(payload.query, payload.project_path, intent=intent))
         if direct is not None:
             direct["query_dsl"] = intent.to_dict()
             return direct
+    if intent is not None and intent.intent in ("JIRA_CODE_COMPARISON", "JIRA_HISTORICAL_IMPACT", "JIRA_TEST_HISTORY", "JIRA_TEST_COMPARISON"):
+        from services.agent.historical_jira_evidence import collect, keys_in
+        result = timed("historical_jira_evidence", lambda: collect(payload.query, payload.project_path,
+            keys_in(payload.query), compare=intent.intent in ("JIRA_CODE_COMPARISON", "JIRA_TEST_COMPARISON"), tests_only=intent.intent in ("JIRA_TEST_HISTORY", "JIRA_TEST_COMPARISON")))
+        from services.agent.historical_jira_evidence import attach_requirements
+        result = attach_requirements(result, db, payload.project_path, ticket_keys)
+        result["query_dsl"] = intent.to_dict()
+        return result
+    if intent is not None and intent.intent == "JIRA_REQUIREMENT_SEARCH":
+        from services.agent.jira_requirement_search import search
+        result = timed("jira_requirement_search", lambda: search(db, payload.query, payload.project_path, intent.symbol))
+        result["query_dsl"] = intent.to_dict()
+        return result
+    if intent is not None and intent.intent == "JIRA_REQUIREMENT_IMPACT":
+        result = timed("jira_requirement_impact", lambda: _jira_requirement_impact(db, payload.query, ticket_keys[0], payload.project_path))
+        result["query_dsl"] = intent.to_dict()
+        return result
     blocked = timed("foreign_jira_guard", lambda: foreign_jira_guard(db, payload.query, payload.project_path))
     if blocked is not None:
         return blocked
     from services.agent.java_validation_history import answer as focused_java_history
     # A validated file entity must use the same indexed history engine as
     # explicit file-history requests, without reparsing natural language.
-    if intent is not None and intent.intent == "GIT_HISTORY" and isinstance(intent.symbol, str) and intent.symbol.lower().endswith(".java"):
+    if intent is not None and intent.intent in ("GIT_HISTORY", "SYMBOL_JIRA_HISTORY") and isinstance(intent.symbol, str) and intent.symbol.lower().endswith(".java"):
         result = timed("structured_file_history", lambda: focused_java_history(
             payload.query, payload.project_path, request=("file", intent.symbol, intent.page)))
         if not isinstance(result, dict):
@@ -1146,6 +1176,9 @@ def _ask_with_presentation(payload, db):
                     "query": payload.query, "query_dsl": intent.to_dict(),
                     "answer": "The selected file history service did not return a result."}
         result["query_dsl"] = intent.to_dict()
+        if intent.intent == "SYMBOL_JIRA_HISTORY":
+            from services.agent.file_jira_relevance import filter_file_history
+            result = filter_file_history(result)
         return result
     focused = timed("focused_java_history", lambda: focused_java_history(payload.query, payload.project_path))
     if focused is not None:
@@ -1166,11 +1199,22 @@ def _ask_with_presentation(payload, db):
         request = ("current", intent.symbol) if intent.intent == "CURRENT_VALIDATION" else ("transition", intent.symbol, None, (intent.after, intent.after))
         result = timed("structured_java_history", lambda: focused_java_history(payload.query, payload.project_path, request=request))
     elif intent is not None and intent.intent == "GIT_HISTORY":
-        result = timed("git_history", lambda: git_only_answer(payload.query, payload.project_path, intent.symbol))
+        result = timed("git_history", lambda: git_only_answer(payload.query, payload.project_path, intent.symbol, owner=intent.owner))
     elif intent is not None and intent.intent == "SYMBOL_JIRA_HISTORY":
         canonical = f"Find historical JIRAs related to the {intent.symbol} attribute. Page {intent.page}"
         result = timed("symbol_history", lambda: symbol_history(db, canonical, payload.project_path))
     elif intent is not None and intent.intent == "JIRA_INVENTORY":
+        from services.agent.file_jira_relevance import explicit_java_files
+        files = explicit_java_files(payload.query)
+        if len(files) == 1:
+            from services.agent.file_jira_relevance import filter_file_history
+            result = timed("file_jira_history", lambda: focused_java_history(payload.query, payload.project_path, request=("file", files[0], intent.page)))
+            if isinstance(result, dict):
+                result = filter_file_history(result)
+                result["query_dsl"] = {**intent.to_dict(), "intent": "SYMBOL_JIRA_HISTORY", "symbol": files[0]}
+                return result
+        if files:
+            return {"status":"CLARIFICATION_REQUIRED", "query":payload.query, "answer":"Specify one Java file for historical Jira evidence."}
         result = timed("jira_inventory", lambda: _project_inventory_answer(db, "List all JIRAs", payload.project_path))
     elif intent is not None and intent.intent == "CLARIFY":
         return {"status":"CLARIFICATION_REQUIRED", "source":"LLM_INTENT_ROUTER", "query":payload.query,
@@ -1254,8 +1298,12 @@ def _ask_with_presentation(payload, db):
         result = timed("live_code_understanding", lambda: live_code_understanding(payload.query, active_project))
     if result is None:
         result = timed("_scenario_baseline_history_answer", lambda: _scenario_baseline_history_answer(db, payload.query, payload.project_path))
+    # Inventory is only authorized by an explicit structured inventory intent.
+    # Never broaden a failed historical query into the entire Jira inventory.
     if result is None:
-        result = timed("_project_inventory_answer", lambda: _project_inventory_answer(db, payload.query, payload.project_path))
+        from services.agent.ask_mapping_documents_service import mapping_listing_intent
+        if mapping_listing_intent(payload.query):
+            result = timed("_project_inventory_answer", lambda: _project_inventory_answer(db, payload.query, payload.project_path))
     if result is None and intent is None:
         return {"status":"INTENT_UNAVAILABLE", "query":payload.query, "answer":"No supported deterministic route returned evidence; model classification unavailable."}
     if result is None:

@@ -852,6 +852,15 @@ def analyze(request: ImpactRequest, db: Session = Depends(get_db)):
     if mode == 'jira':
         row = db.query(JiraKnowledge).filter(JiraKnowledge.jira_id == value.upper()).first()
         if not row or not in_project(row.project_path, request.project):
+            if request.project:
+                from services.agent.historical_jira_evidence import collect
+                historical = collect(value, request.project, [value.upper()])
+                if historical.get('git_commits'):
+                    return {**historical, 'status': 'PARTIAL_MATCH', 'mode': mode, 'input': value,
+                            'project': request.project, 'requirement_status': 'JIRA_NOT_INDEXED',
+                            'attributes': [], 'historical_jiras': [], 'mappings': [],
+                            'mapping_documents': [], 'scenarios': [],
+                            'note': 'Indexed requirement unavailable; local Git history only. No prospective impact inferred.'}
             return {'status': 'JIRA_NOT_INDEXED', 'mode': mode, 'input': value,
                     'project': request.project, 'attributes': [], 'historical_jiras': [],
                     'mappings': [], 'mapping_documents': [], 'scenarios': [],

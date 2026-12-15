@@ -79,6 +79,17 @@ class JiraCommitTraceService:
                                 source.count('\n', 0, end) + 1, source[match.start():end])
         return result
 
+    @staticmethod
+    def is_test_file(filename):
+        parts = filename.replace('\\', '/').lower().split('/')
+        return any(p in {'test', 'tests', 'integrationtest', 'integrationtests', 'integration-test', 'integration-tests', 'it'} for p in parts[:-1])
+
+    @staticmethod
+    def is_test_method(body):
+        # Only annotations on the declaration, not nested annotations or names.
+        header = body.split('{', 1)[0]
+        return bool(re.search(r'@(?:[\w]+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|Testable)\b', header))
+
     def analyse(self, jira: str) -> dict:
         jira = jira.upper().strip()
         if not re.fullmatch(r'[A-Z][A-Z0-9_]*-\d+', jira):
@@ -105,18 +116,19 @@ class JiraCommitTraceService:
             changed = self.git('diff-tree', '--root', '--no-commit-id', '--name-only', '-r', sha).splitlines()
             java = []
             for filename in changed:
-                if not filename.endswith('.java'):
+                if not filename.endswith('.java') and not (filename.endswith('.scala') and self.is_test_file(filename)):
                     continue
-                new = self.git('show', f'{sha}:{filename}')
+                exists = subprocess.run(['git', '-C', str(self.root), 'cat-file', '-e', f'{sha}:{filename}'], capture_output=True, timeout=10)
+                new = self.git('show', f'{sha}:{filename}') if exists.returncode == 0 else ''
                 old = ''
                 if parent:
                     check = subprocess.run(['git', '-C', str(self.root), 'cat-file', '-e', f'{parent}:{filename}'], capture_output=True, timeout=10)
                     if check.returncode == 0:
                         old = self.git('show', f'{parent}:{filename}')
-                diff = self.git('diff', '--unified=0', parent or '4b825dc642cb6eb9a060e54bf8d69288fbee4904', sha, '--', filename) if parent else ''
+                diff = self.git('diff', '--unified=0', parent or '4b825dc642cb6eb9a060e54bf8d69288fbee4904', sha, '--', filename) if parent else self.git('show', '--format=', '--unified=0', sha, '--', filename)
                 started = perf_counter()
                 log.warning("JIRA %s parse file=%s started", jira, filename)
-                old_methods, new_methods = self.methods(old), self.methods(new)
+                old_methods, new_methods = (self.methods(old), self.methods(new)) if filename.endswith('.java') else ({}, {})
                 log.warning("JIRA %s parse file=%s elapsed=%.3fs", jira, filename, perf_counter()-started)
                 changed_methods = []
                 from services.agent.commit_call_path_service import tokens
@@ -124,12 +136,12 @@ class JiraCommitTraceService:
                     before = old_methods.get(method)
                     after = new_methods.get(method)
                     if tokens(before[2] if before else '') != tokens(after[2] if after else ''):
-                        changed_methods.append({'method': method, 'change': 'MODIFIED' if before and after else ('ADDED' if after else 'REMOVED'), 'line': after[0] if after else None, 'old_line': before[0] if before else None})
-                java.append({'file': filename, 'is_test': '/src/test/' in '/' + filename.replace('\\', '/'), 'changed_methods': changed_methods,
+                        changed_methods.append({'method': method, 'change': 'MODIFIED' if before and after else ('ADDED' if after else 'REMOVED'), 'line': after[0] if after else None, 'old_line': before[0] if before else None, 'is_test_method': any(self.is_test_method(x[2]) for x in (before, after) if x)})
+                java.append({'file': filename, 'is_test': self.is_test_file(filename), 'language': 'JAVA' if filename.endswith('.java') else 'SCALA', 'method_resolution': 'SYNTACTIC' if filename.endswith('.java') else 'FILE_ONLY', 'changed_methods': changed_methods,
                              'diff_lines': [x for x in diff.splitlines() if x.startswith(('+', '-')) and not x.startswith(('+++', '---'))][:30]})
             metadata = self.git('show', '-s', '--format=%cI%x00%B', sha).partition('\x00')
             commits.append({'committed_at': metadata[0].strip(), 'commit_message': metadata[2].strip(), 'sha': sha, 'subject': subject, 'parent': parent, 'java_files': java, 'changed_files': changed, **self.repository_links(sha, subject)})
-        return {'jira': jira, 'status': 'MATCHED_COMMIT_MESSAGE' if commits else 'NO_EXPLICIT_COMMIT_LINK', 'commits': commits,
+        return {'jira': jira, 'status': 'MATCHED_COMMIT_MESSAGE' if commits else 'NO_EXPLICIT_COMMIT_LINK', 'commits': commits, 'truncated': len(matches) > 50,
                 'link_rule': 'Exact JIRA issue key in Git commit subject or body; no inferred association', 'endpoint_proof': 'NOT_RESOLVED_BY_GIT_DIFF'}
 
 

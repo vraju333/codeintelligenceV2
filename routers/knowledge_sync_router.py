@@ -1,3 +1,7 @@
+import logging
+import threading
+import uuid
+from database import SessionLocal
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -29,6 +33,54 @@ def register(payload:SourceRequest,db:Session=Depends(get_db)):
 def sync_source(source_id:int,db:Session=Depends(get_db)):
     try: return service.sync_source(db,source_id)
     except ValueError as exc: raise HTTPException(status_code=404,detail=str(exc)) from exc
+
+# Browser jobs are process-local; legacy synchronous API remains compatible.
+_jobs = {}
+_jobs_lock = threading.Lock()
+_log = logging.getLogger(__name__)
+
+def _run_source_job(source_id, job_id):
+    db = None
+    try:
+        db = SessionLocal()
+        _log.warning("Knowledge sync job %s source=%s started", job_id, source_id)
+        def progress(stage):
+            with _jobs_lock:
+                _jobs[source_id]["stage"] = stage
+        result = service.sync_source(db, source_id, progress=progress, reconcile_traceability=False)
+        status = "FAILED" if result.get("status") == "FAILED" or result.get("failed", 0) else "COMPLETED"
+    except Exception as exc:
+        _log.exception("Knowledge sync job %s failed", job_id)
+        result, status = {"error": str(exc)}, "FAILED"
+    finally:
+        if db is not None:
+            db.close()
+    with _jobs_lock:
+        _jobs[source_id].update(status=status, result=result)
+    _log.warning("Knowledge sync job %s source=%s finished status=%s", job_id, source_id, status)
+
+@router.post("/sources/{source_id}/sync-job")
+def start_source_job(source_id: int, project_path: str, db: Session = Depends(get_db)):
+    from db_models import KnowledgeSyncSource
+    source = db.query(KnowledgeSyncSource).filter(KnowledgeSyncSource.id == source_id).first()
+    if source is None or not project_path or service.normalize_project_path(source.project_path) != service.normalize_project_path(project_path):
+        raise HTTPException(404, "Source not found in selected project")
+    with _jobs_lock:
+        current = _jobs.get(source_id)
+        if current and current["status"] == "RUNNING":
+            return dict(current)
+        job = {"job_id": uuid.uuid4().hex, "status": "RUNNING", "project_path": project_path}
+        _jobs[source_id] = job
+        threading.Thread(target=_run_source_job, args=(source_id, job["job_id"]), daemon=True).start()
+        return dict(job)
+
+@router.get("/sources/{source_id}/sync-job")
+def source_job_status(source_id: int, project_path: str):
+    with _jobs_lock:
+        job = _jobs.get(source_id)
+        if not job or service.normalize_project_path(job["project_path"]) != service.normalize_project_path(project_path):
+            return {"status": "NOT_FOUND"}
+        return dict(job)
 
 @router.post("/sync-all")
 def sync_all(db:Session=Depends(get_db)):

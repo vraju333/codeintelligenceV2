@@ -188,9 +188,19 @@ class EnterpriseHybridRagService:
     def rebuild(self, db: Session) -> dict[str, Any]:
         self.ensure_schema()
         documents = self._collect_documents(db)
-        texts = [f"{d.title}\n{d.content}" for d in documents]
-        vectors = self.embeddings.embed_documents(texts) if texts else []
         engine = self._engine()
+        # This table uses the existing fixed embedding model. Reuse vectors only
+        # when the exact title and content used as embedding input are unchanged.
+        with engine.connect() as conn:
+            existing = {row[0]: (row[1], row[2], row[3]) for row in conn.execute(text(
+                f"SELECT document_id, title, content, CAST(embedding AS text) FROM {self.TABLE}"
+            ))}
+        pending = [d for d in documents if not (d.document_id in existing and
+                   existing[d.document_id][:2] == (d.title, d.content) and existing[d.document_id][2])]
+        vectors = self.embeddings.embed_documents([f"{d.title}\n{d.content}" for d in pending]) if pending else []
+        if len(vectors) != len(pending):
+            raise RuntimeError("Incomplete enterprise embedding batch")
+        new_vectors = {d.document_id: self._vector_literal(v) for d, v in zip(pending, vectors)}
         with engine.begin() as conn:
             statement = text(f"""
                 INSERT INTO {self.TABLE}
@@ -208,13 +218,13 @@ class EnterpriseHybridRagService:
                     embedding = EXCLUDED.embedding,
                     updated_at = NOW()
             """)
-            for doc, vector in zip(documents, vectors):
+            for doc in documents:
                 conn.execute(statement, {
                     "document_id": doc.document_id, "source_type": doc.source_type, "title": doc.title,
                     "content": doc.content, "project_path": doc.project_path,
                     "metadata_json": self._json(doc.metadata),
                     "content_hash": hashlib.sha256(doc.content.encode("utf-8", errors="ignore")).hexdigest(),
-                    "embedding": self._vector_literal(vector),
+                    "embedding": new_vectors[doc.document_id] if doc.document_id in new_vectors else existing[doc.document_id][2],
                 })
             # Remove obsolete records only after the new corpus has been written.
             ids = [d.document_id for d in documents]

@@ -10,6 +10,9 @@ _stop=threading.Event(); _thread:threading.Thread|None=None
 
 def _loop():
     service=EnterpriseKnowledgeSyncService()
+    # Allow startup and manual synchronization before the first scheduled cycle.
+    if _stop.wait(settings.KNOWLEDGE_SYNC_INTERVAL_SECONDS):
+        return
     while not _stop.is_set():
         db=SessionLocal()
         try:
